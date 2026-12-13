@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://zambalovvladimir32-hub.github.io/delopusk/sitemap.xml
