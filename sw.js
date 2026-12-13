@@ -1,6 +1,6 @@
 'use strict';
-const CACHE_NAME = 'delopusk-shell-v1-3';
-const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE_NAME = 'delopusk-shell-v1-4';
+const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './dzen-system.html', './sample-dzen.html'];
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
