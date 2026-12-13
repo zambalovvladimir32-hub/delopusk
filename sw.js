@@ -1,5 +1,5 @@
 'use strict';
-const CACHE_NAME = 'delopusk-shell-v1-2';
+const CACHE_NAME = 'delopusk-shell-v1-3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(
