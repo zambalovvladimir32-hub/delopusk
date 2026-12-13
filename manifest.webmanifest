@@ -1,0 +1,20 @@
+{
+  "name": "ДЕЛОПУСК — своё дело в интернете",
+  "short_name": "ДЕЛОПУСК",
+  "description": "Бизнес-модели, калькулятор экономики и план запуска онлайн-проекта на 30 дней.",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f6f8fc",
+  "theme_color": "#102039",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
