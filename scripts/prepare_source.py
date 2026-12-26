@@ -8,6 +8,46 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPLACEMENTS = [
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
+     '            Log.i(TAG, "engineRun exited with $rc")',
+     '            Log.i(TAG, "engineRun exited with $rc")\n            DiagLog.add("DPI engine exited with code $rc")'),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
+     '                Log.i(TAG, "tunnelRun exited with $rc")',
+     '                Log.i(TAG, "tunnelRun exited with $rc")\n                DiagLog.add("TUN-to-SOCKS bridge exited with code $rc")'),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
+     """        tThread.start()
+
+        offlineValue.set(network == null)""",
+     """        tThread.start()
+        // Do not leave Android routing traffic into a TUN bridge that exited
+        // during initialization. Keep the VPN off if its worker did not survive.
+        try {
+            tThread.join(TUNNEL_STARTUP_GRACE_MS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            DiagLog.add("TUN-to-SOCKS startup check interrupted")
+            return false
+        }
+        if (!tThread.isAlive || stopping.get()) {
+            DiagLog.add("TUN-to-SOCKS bridge exited during startup")
+            Log.e(TAG, "TUN-to-SOCKS bridge exited before startup completed")
+            return false
+        }
+        DiagLog.add("TUN-to-SOCKS bridge passed startup check")
+
+        offlineValue.set(network == null)"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
+     '        private const val START_ATTEMPTS = 3',
+     '        private const val START_ATTEMPTS = 3\n        private const val TUNNEL_STARTUP_GRACE_MS = 500L'),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
+     '        if (!eThread.isAlive) onNativeThreadExited()',
+     '        if (!eThread.isAlive || !tThread.isAlive) onNativeThreadExited()'),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/Diagnostics.kt",
+     '            .map { "${fmt.format(Date(it.timestamp))} reason ${it.reason}, status ${it.status}" }',
+     """            .map {
+                val reason = if (it.reason == 10) "user-requested stop (10)" else it.reason.toString()
+                fmt.format(Date(it.timestamp)) + " reason " + reason + ", status " + it.status
+            }"""),
     ("app/build.gradle.kts",
      'applicationId = "io.github.srxnvseid.goodbyedpi"',
      'applicationId = "ru.kj6.nativedpi"'),
