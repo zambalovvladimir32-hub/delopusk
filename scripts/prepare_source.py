@@ -18,8 +18,6 @@ REPLACEMENTS = [
      'const val REPO = "goodbyedpi-android"',
      'const val REPO = "delopusk"'),
     ("app/src/test/java/io/github/srxnvseid/goodbyedpi/ReleaseSelectionTest.kt",
-     'import io.github.srxnvseid.goodbyedpi.update.ReleaseFeed',
-    ("app/src/test/java/io/github/srxnvseid/goodbyedpi/ReleaseSelectionTest.kt",
      '"https://github.com/srxnvseid/goodbyedpi-android/releases/download/v0.4.0/GoodbyeDPI-v0.4.0-arm64-v8a.apk"',
      '"${io.github.srxnvseid.goodbyedpi.update.GitHubReleasesClient.RELEASES_PAGE}/download/v0.4.0/GoodbyeDPI-v0.4.0-arm64-v8a.apk"'),
 ]
