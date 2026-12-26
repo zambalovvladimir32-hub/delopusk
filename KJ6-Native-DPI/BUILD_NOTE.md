@@ -1,0 +1,1 @@
+Build notes: the runner SDK was already installed; the initial workflow failed only because it tried to chmod a system-owned sdkmanager executable. A corrected workflow removes that chmod.
