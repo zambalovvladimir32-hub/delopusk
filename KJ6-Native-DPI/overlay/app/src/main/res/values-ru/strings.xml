@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="share_text">KJ6 Native DPI — локальный обход DPI на Android без ROOT и удалённого VPN-сервера. %1$s</string>
-    <string name="pref_developer">Проект</string>
-    <string name="pref_linkedin">Страница проекта</string>
-    <string name="link_linkedin_label">KJ6 Native DPI</string>
-    <string name="link_repo_label">Исходный код KJ6 Native DPI</string>
-</resources>
