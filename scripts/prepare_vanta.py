@@ -31,18 +31,18 @@ def merge_strings(path: Path, values: dict[str, str]) -> None:
 
 def set_colors(path: Path) -> None:
     palette = {
-        "surface_base": "#090711",
-        "surface_1": "#12101D",
-        "surface_2": "#1B1730",
-        "border_subtle": "#2B2440",
-        "border_active": "#6247A5",
-        "text_primary": "#F5F1FF",
-        "text_secondary": "#B7ADC9",
-        "text_muted": "#807692",
-        "accent": "#B77BFF",
-        "accent_surface": "#241638",
-        "accent_border": "#8155C8",
-        "accent_on": "#160D24",
+        "surface_base": "#07130D",
+        "surface_1": "#0D1E14",
+        "surface_2": "#14291B",
+        "border_subtle": "#1C3827",
+        "border_active": "#315B3C",
+        "text_primary": "#F1F7EF",
+        "text_secondary": "#B1C1B4",
+        "text_muted": "#819587",
+        "accent": "#B7F56B",
+        "accent_surface": "#172B19",
+        "accent_border": "#547E35",
+        "accent_on": "#10200F",
         "warning": "#FBBF24",
         "warning_surface": "#2A2412",
         "warning_border": "#67511F",
@@ -201,7 +201,7 @@ def main() -> None:
     set_colors(source / "app/src/main/res/values/colors.xml")
 
     print("KJ6 NEXUS branding applied.")
-    print("WireGuard app routing defaults to KJ6 NEXUS only; selected apps can be added.")
+    print("WireGuard defaults to full-device routing; per-app include/exclude modes are configurable.")
     print("Existing application ID and signing identity are unchanged.")
 
 
