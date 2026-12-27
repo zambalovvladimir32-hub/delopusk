@@ -15,6 +15,7 @@ on:
   push:
     branches:
       - main
+      - feature/singbox-subscriptions
     paths:
       - "scripts/**"
       - "assets/**"
@@ -96,6 +97,12 @@ jobs:
 
       - name: Apply KJ6 NEXUS branding and per-app routing
         run: python3 scripts/prepare_vanta.py --source upstream
+
+      - name: Apply sing-box 1.14.11 and subscription UI
+        run: python3 scripts/prepare_nexus_engine.py --source upstream
+
+      - name: Validate integration scripts
+        run: python3 -m py_compile scripts/prepare_source.py scripts/prepare_vanta.py scripts/prepare_nexus_engine.py
 
       - name: Validate WireGuard server installer
         run: bash -n server/setup-wireguard.sh
