@@ -183,8 +183,12 @@ def add_settings_preferences(path: Path) -> None:
 def add_settings_bottom_nav(path: Path) -> None:
     tree = ET.parse(path)
     root = tree.getroot()
-    if not any(node.get(ANDROID + "id") == "@+id/nexusNavSettings" for node in root.iter()):
-        root.append(make_bottom_nav())
+    nav = next((node for node in root.iter() if node.get(ANDROID + "id") == "@+id/nexusBottomNavigation"), None)
+    if nav is None:
+        nav = make_bottom_nav()
+        root.append(nav)
+    for index, child in enumerate(list(nav)):
+        child.set(ANDROID + "textColor", "@color/accent" if index == 2 else "@color/text_secondary")
     ET.indent(tree, space="    ")
     tree.write(path, encoding="utf-8", xml_declaration=True)
 
@@ -330,9 +334,11 @@ def main() -> None:
     )
     replace_once(
         activity,
-        """            updateSubtitle()
+        """            render()
+            updateSubtitle()
             handler.postDelayed(this, 1000L)""",
-        """            updateSubtitle()
+        """            render()
+            updateSubtitle()
             updateNexusStats()
             handler.postDelayed(this, 1000L)""",
     )
