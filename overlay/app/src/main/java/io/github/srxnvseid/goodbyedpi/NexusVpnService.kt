@@ -146,7 +146,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             currentConfig = config
             server.startOrReloadService(
                 config,
-                OverrideOptions(false, stringIterator(includedPackages), stringIterator(emptyList()))
+                newOverrideOptions()
             )
             isRunning = true
             isStarting = false
@@ -190,31 +190,29 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         val base = filesDir
         val working = File(noBackupFilesDir, "singbox-work").apply { mkdirs() }
         val temp = cacheDir
-        setup(
-            SetupOptions(
-                basePath = base.absolutePath,
-                workingPath = working.absolutePath,
-                tempPath = temp.absolutePath,
-                fixAndroidStack = true,
-                commandServerListenPort = 0,
-                commandServerSecret = "",
-                logMaxLines = 1000,
-                debug = false,
-                crashReportSource = "KJ6NEXUS",
-                appVersion = BuildConfig.VERSION_CODE.toString(),
-                appMarketingVersion = BuildConfig.VERSION_NAME,
-                oomKillerEnabled = false,
-                oomKillerDisabled = true,
-                oomMemoryLimit = 0L,
-                powerReportEnabled = false,
-                platformMetadata = JSONObject()
-                    .put("os", "Android")
-                    .put("sdk", Build.VERSION.SDK_INT)
-                    .put("manufacturer", Build.MANUFACTURER)
-                    .put("model", Build.MODEL)
-                    .toString()
-            )
-        )
+        val options = Libbox.newSetupOptions()
+        options.basePath = base.absolutePath
+        options.workingPath = working.absolutePath
+        options.tempPath = temp.absolutePath
+        options.fixAndroidStack = true
+        options.commandServerListenPort = 0
+        options.commandServerSecret = ""
+        options.logMaxLines = 1000
+        options.debug = false
+        options.crashReportSource = "KJ6NEXUS"
+        options.appVersion = "0"
+        options.appMarketingVersion = "0.5.0"
+        options.oomKillerEnabled = false
+        options.oomKillerDisabled = true
+        options.oomMemoryLimit = 0L
+        options.powerReportEnabled = false
+        options.platformMetadata = JSONObject()
+            .put("os", "Android")
+            .put("sdk", Build.VERSION.SDK_INT)
+            .put("manufacturer", Build.MANUFACTURER)
+            .put("model", Build.MODEL)
+            .toString()
+        Libbox.setup(options)
     }
 
     private fun makeConfig(profile: NexusProfile): String {
@@ -320,11 +318,15 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     override fun serviceReload() {
         val config = currentConfig ?: return
         val server = commandServer ?: return
-        server.startOrReloadService(config, OverrideOptions(false, includedPackages, emptyList()))
+        server.startOrReloadService(config, newOverrideOptions())
     }
 
-    override fun getSystemProxyStatus(): SystemProxyStatus =
-        SystemProxyStatus(available = proxyAvailable, enabled = proxyEnabled)
+    override fun getSystemProxyStatus(): SystemProxyStatus {
+        val status = Libbox.newSystemProxyStatus()
+        status.available = proxyAvailable
+        status.enabled = proxyEnabled
+        return status
+    }
 
     override fun setSystemProxyEnabled(enabled: Boolean) {
         proxyEnabled = enabled
@@ -356,8 +358,8 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
         val inet4Address = options.inet4Address.toItems()
         val inet6Address = options.inet6Address.toItems()
-        inet4Address.forEach { builder.addAddress(it.address, it.prefix) }
-        inet6Address.forEach { builder.addAddress(it.address, it.prefix) }
+        inet4Address.forEach { builder.addAddress(it.address(), it.prefix()) }
+        inet6Address.forEach { builder.addAddress(it.address(), it.prefix()) }
 
         if (options.autoRoute) {
             if (options.dnsMode != Libbox.DNSModeDisabled) {
@@ -365,18 +367,18 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val route4 = options.inet4RouteAddress.toItems()
-                if (route4.isNotEmpty()) route4.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
+                if (route4.isNotEmpty()) route4.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
                 else if (inet4Address.isNotEmpty()) builder.addRoute("0.0.0.0", 0)
 
                 val route6 = options.inet6RouteAddress.toItems()
-                if (route6.isNotEmpty()) route6.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
+                if (route6.isNotEmpty()) route6.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
                 else if (inet6Address.isNotEmpty()) builder.addRoute("::", 0)
 
-                options.inet4RouteExcludeAddress.toItems().forEach { builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
-                options.inet6RouteExcludeAddress.toItems().forEach { builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
+                options.inet4RouteExcludeAddress.toItems().forEach { builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
+                options.inet6RouteExcludeAddress.toItems().forEach { builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
             } else {
-                options.inet4RouteRange.toItems().forEach { builder.addRoute(it.address, it.prefix) }
-                options.inet6RouteRange.toItems().forEach { builder.addRoute(it.address, it.prefix) }
+                options.inet4RouteRange.toItems().forEach { builder.addRoute(it.address(), it.prefix()) }
+                options.inet6RouteRange.toItems().forEach { builder.addRoute(it.address(), it.prefix()) }
             }
 
             options.includePackage.toItems().forEach { packageName ->
@@ -425,11 +427,11 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         } else {
             Process.INVALID_UID
         }
-        return ConnectionOwner(
-            userId = if (uid == Process.INVALID_UID) 0 else uid,
-            userName = if (uid == Process.INVALID_UID) "" else packageManager.getNameForUid(uid).orEmpty(),
-            processPath = ""
-        )
+        val owner = Libbox.newConnectionOwner()
+        owner.userId = if (uid == Process.INVALID_UID) 0 else uid
+        owner.userName = if (uid == Process.INVALID_UID) "" else packageManager.getNameForUid(uid).orEmpty()
+        owner.processPath = ""
+        return owner
     }
 
     override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener?) {
@@ -484,19 +486,17 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             val dnsServers = properties.dnsServers.mapNotNull { it.hostAddress }
             val gateways = properties.routes.filter { it.destination.prefixLength == 0 }
                 .mapNotNull { it.gateway?.hostAddress }.filter { it != "0.0.0.0" && it != "::" }
-            items.add(
-                LibboxNetworkInterface(
-                    index = physical.index,
-                    mtu = runCatching { physical.mtu }.getOrDefault(0),
-                    name = name,
-                    addresses = stringIterator(addresses),
-                    flags = OsConstants.IFF_UP or OsConstants.IFF_RUNNING,
-                    type = type,
-                    dnsServer = stringIterator(dnsServers),
-                    gateway = stringIterator(gateways),
-                    metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-                )
-            )
+            val item = Libbox.newNetworkInterface()
+            item.index = physical.index
+            item.mtu = runCatching { physical.mtu }.getOrDefault(0)
+            item.name = name
+            item.addresses = stringIterator(addresses)
+            item.flags = OsConstants.IFF_UP or OsConstants.IFF_RUNNING
+            item.type = type
+            item.dnsServer = stringIterator(dnsServers)
+            item.gateway = stringIterator(gateways)
+            item.metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            items.add(item)
         }
         return object : NetworkInterfaceIterator {
             private var index = 0
@@ -517,6 +517,14 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun StringIterator.toItems(): List<String> = buildList {
         while (hasNext()) add(next())
+    }
+
+    private fun newOverrideOptions(): OverrideOptions {
+        val options = Libbox.newOverrideOptions()
+        options.autoRedirect = false
+        options.includePackage = stringIterator(includedPackages)
+        options.excludePackage = stringIterator(emptyList())
+        return options
     }
 
     private fun stringIterator(values: List<String>): StringIterator =
