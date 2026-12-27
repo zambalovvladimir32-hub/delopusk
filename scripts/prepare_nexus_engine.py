@@ -272,7 +272,7 @@ def main() -> None:
 
         <service
             android:name=".NexusVpnService"
-            android:exported="false"
+            android:exported="true"
             android:foregroundServiceType="systemExempted"
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter>
