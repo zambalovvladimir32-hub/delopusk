@@ -118,7 +118,7 @@ class WireGuardActivity : AppCompatActivity() {
         content.addView(note)
 
         val scroll = ScrollView(this).apply {
-            fillViewport = true
+            setFillViewport(true)
             addView(content)
         }
         setContentView(scroll)
