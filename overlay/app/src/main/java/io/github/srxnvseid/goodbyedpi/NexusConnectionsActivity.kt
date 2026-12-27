@@ -1,10 +1,11 @@
 package io.github.srxnvseid.goodbyedpi
 
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.text.Editable
+import android.text.TextWatcher
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.VpnService
@@ -413,4 +414,10 @@ class NexusConnectionsActivity : AppCompatActivity() {
         io.shutdown()
         super.onDestroy()
     }
+}
+
+private class SimpleTextWatcher(private val onChanged: () -> Unit) : TextWatcher {
+    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+    override fun afterTextChanged(s: Editable?) = onChanged()
 }
