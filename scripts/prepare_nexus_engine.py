@@ -276,8 +276,182 @@ def main() -> None:
     )
     replace_once(
         activity,
+        """    private val vpnConsentLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            startVpnService()
+        } else {
+            clearPending()
+        }
+    }""",
+        """    private val vpnConsentLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            startSelectedNexus()
+        }
+    }""",
+    )
+    replace_once(
+        activity,
+        """    private fun onToggleClick() {
+        val state = displayState(DpiVpnService.currentState, pendingStart)
+        if (state == VpnState.ON || state == VpnState.STARTING && DpiVpnService.currentState != VpnState.OFF) {
+            clearPending(renderNow = false)
+            val stopIntent = Intent(this, DpiVpnService::class.java).apply {
+                action = DpiVpnService.ACTION_STOP
+            }
+            startService(stopIntent)
+            return
+        }
+        if (state == VpnState.STARTING) {
+            return
+        }
+
+        pendingStart = true
+        handler.removeCallbacks(pendingTimeout)
+        handler.postDelayed(pendingTimeout, 8000L)
+        render()
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+
+        proceedWithVpnStart()
+    }""",
+        """    private fun onToggleClick() {
+        if (NexusVpnService.isRunning || NexusVpnService.isStarting) {
+            NexusVpnService.stop(this)
+            render()
+            return
+        }
+        when (WireGuardManager.state) {
+            WireGuardState.ON, WireGuardState.CONNECTING -> {
+                WireGuardManager.disconnect { _, _ -> runOnUiThread { render() } }
+                render()
+                return
+            }
+            WireGuardState.DISCONNECTING -> return
+            WireGuardState.OFF -> Unit
+        }
+        if (DpiVpnService.currentState != VpnState.OFF) {
+            startService(Intent(this, DpiVpnService::class.java).setAction(DpiVpnService.ACTION_STOP))
+            render()
+            return
+        }
+        val selectedId = NexusProfilesStore.selectedId(this)
+        if (selectedId.isNullOrBlank() || NexusProfilesStore.get(this, selectedId) == null) {
+            startActivity(Intent(this, NexusConnectionsActivity::class.java))
+            return
+        }
+        val consent = VpnService.prepare(this)
+        if (consent != null) {
+            vpnConsentLauncher.launch(consent)
+        } else {
+            startSelectedNexus()
+        }
+    }""",
+    )
+    replace_once(
+        activity,
+        """    private fun render(animate: Boolean = true) {
+        val state = displayState(DpiVpnService.currentState, pendingStart)""",
+        """    private fun render(animate: Boolean = true) {
+        val state = currentUiState()""",
+    )
+    replace_once(
+        activity,
+        """                statusText.text = getString(R.string.status_on)""",
+        """                statusText.text = when {
+                    NexusVpnService.isRunning -> getString(R.string.nexus_connected)
+                    WireGuardManager.state == WireGuardState.ON -> getString(R.string.wireguard_connected)
+                    else -> getString(R.string.status_on)
+                }""",
+    )
+    replace_once(
+        activity,
+        """    private fun updateSubtitle() {
+        val state = displayState(DpiVpnService.currentState, pendingStart)
+        val offline = state == VpnState.ON && DpiVpnService.isOffline
+        statusSubtitle.setTextColor(
+            ContextCompat.getColor(this, if (offline) R.color.warning_text else R.color.text_secondary)
+        )
+        statusSubtitle.text = when (state) {
+            VpnState.ON -> if (offline) getString(R.string.subtitle_offline) else {
+                val since = DpiVpnService.startedAtMs
+                val elapsed = if (since > 0) System.currentTimeMillis() - since else 0L
+                val fmt = if (DpiVpnService.fakeState.isCompatibilityMode) {
+                    R.string.subtitle_on_compat_format
+                } else {
+                    R.string.subtitle_on_format
+                }
+                getString(fmt, formatUptime(elapsed))
+            }
+            VpnState.STARTING -> getString(R.string.subtitle_starting)
+            VpnState.OFF -> getString(R.string.subtitle_off)
+        }
+    }""",
+        """    private fun updateSubtitle() {
+        val state = currentUiState()
+        val offline = state == VpnState.ON &&
+            DpiVpnService.isOffline &&
+            !NexusVpnService.isRunning &&
+            WireGuardManager.state != WireGuardState.ON
+        statusSubtitle.setTextColor(
+            ContextCompat.getColor(this, if (offline) R.color.warning_text else R.color.text_secondary)
+        )
+        statusSubtitle.text = when (state) {
+            VpnState.ON -> when {
+                NexusVpnService.isRunning -> getString(R.string.nexus_connected_detail)
+                WireGuardManager.state == WireGuardState.ON -> getString(R.string.wireguard_connected_detail)
+                offline -> getString(R.string.subtitle_offline)
+                else -> {
+                    val since = DpiVpnService.startedAtMs
+                    val elapsed = if (since > 0) System.currentTimeMillis() - since else 0L
+                    val fmt = if (DpiVpnService.fakeState.isCompatibilityMode) {
+                        R.string.subtitle_on_compat_format
+                    } else {
+                        R.string.subtitle_on_format
+                    }
+                    getString(fmt, formatUptime(elapsed))
+                }
+            }
+            VpnState.STARTING -> getString(R.string.subtitle_starting)
+            VpnState.OFF -> getString(R.string.subtitle_off)
+        }
+    }""",
+    )
+    replace_once(
+        activity,
         """    private fun updatePrivateDnsBanner() {""",
-        """    private fun updateNexusSelectedServer() {
+        """    private fun startSelectedNexus() {
+        val profileId = NexusProfilesStore.selectedId(this)
+        if (profileId.isNullOrBlank() || NexusProfilesStore.get(this, profileId) == null) {
+            startActivity(Intent(this, NexusConnectionsActivity::class.java))
+            return
+        }
+        val intent = Intent(this, NexusVpnService::class.java)
+            .setAction(NexusVpnService.ACTION_START)
+            .putExtra(NexusVpnService.EXTRA_PROFILE_ID, profileId)
+        ContextCompat.startForegroundService(this, intent)
+        render()
+    }
+
+    private fun currentUiState(): VpnState = when {
+        NexusVpnService.isRunning -> VpnState.ON
+        NexusVpnService.isStarting -> VpnState.STARTING
+        WireGuardManager.state == WireGuardState.ON -> VpnState.ON
+        WireGuardManager.state == WireGuardState.CONNECTING ||
+            WireGuardManager.state == WireGuardState.DISCONNECTING -> VpnState.STARTING
+        else -> displayState(DpiVpnService.currentState, pendingStart)
+    }
+
+    private fun updateNexusSelectedServer() {
         val selectedId = NexusProfilesStore.selectedId(this)
         val profile = selectedId?.let { NexusProfilesStore.get(this, it) }
         val name = findViewById<TextView>(R.id.nexusSelectedServerName)
