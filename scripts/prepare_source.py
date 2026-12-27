@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import re
 import shutil
 import xml.etree.ElementTree as ET
@@ -188,7 +189,21 @@ def main() -> None:
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(item, destination)
 
+    icon_payload = project / "assets/kj6-native-dpi-icon.webp.b64"
+    if not icon_payload.is_file():
+        raise SystemExit(f"Launcher artwork is missing: {icon_payload}")
+    try:
+        icon_data = base64.b64decode(icon_payload.read_text(encoding="ascii").strip(), validate=True)
+    except Exception as exc:
+        raise SystemExit(f"Launcher artwork is not valid base64: {exc}")
+    if len(icon_data) < 12 or icon_data[:4] != b"RIFF" or icon_data[8:12] != b"WEBP":
+        raise SystemExit("Launcher artwork is not a valid WebP image")
+    icon_output = res / "drawable-nodpi/ic_launcher_art.webp"
+    icon_output.parent.mkdir(parents=True, exist_ok=True)
+    icon_output.write_bytes(icon_data)
+
     print("KJ6 branding applied; package ID is ru.kj6.nativedpi.")
+    print("Supplied KJ6 artwork installed as the launcher icon.")
     print("All upstream string resources were preserved.")
     print("Release feed: zambalovvladimir32-hub/delopusk")
 
