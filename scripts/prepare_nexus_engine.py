@@ -78,7 +78,7 @@ rootProject.name""",
     replace_once(
         manifest,
         """        <service
-            android:name=".DpiVpnService" """,
+            android:name=".DpiVpnService"""",
         """        <service
             android:name=".NexusVpnService"
             android:exported="true"
