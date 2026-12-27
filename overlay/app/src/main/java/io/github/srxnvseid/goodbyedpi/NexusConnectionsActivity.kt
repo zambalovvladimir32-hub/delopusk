@@ -32,6 +32,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
     private lateinit var summary: TextView
     private lateinit var searchInput: EditText
     private var favoritesOnly = false
+    private var activeProtocolFilter = "ALL"
     private var pendingProfileId: String? = null
 
     private val primary = Color.rgb(241, 247, 239)
@@ -140,6 +141,32 @@ class NexusConnectionsActivity : AppCompatActivity() {
         actions.addView(actionButton("Обновить") { refreshSubscriptions() }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(8) })
         root.addView(actions)
 
+        val protocolScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            clipToPadding = false
+        }
+        val protocolStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        listOf(
+            "Все" to "ALL",
+            "VLESS" to "vless",
+            "VMess" to "vmess",
+            "Trojan" to "trojan",
+            "Shadowsocks" to "shadowsocks",
+            "Hysteria2" to "hysteria2",
+            "TUIC" to "tuic"
+        ).forEach { (label, key) ->
+            protocolStrip.addView(
+                protocolChip(label, key),
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36))
+                    .apply { rightMargin = dp(6) }
+            )
+        }
+        protocolScroll.addView(protocolStrip)
+        root.addView(protocolScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
+
         val shortcuts = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -159,10 +186,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
         scroll.addView(listContainer)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        val routing = actionButton("Приложения через VPN") {
-            startActivity(Intent(this, AppRoutingActivity::class.java))
-        }
-        root.addView(routing, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        addBottomNavigation(root)
 
         searchInput.addTextChangedListener(SimpleTextWatcher { renderProfiles() })
         setContentView(root)
@@ -175,6 +199,53 @@ class NexusConnectionsActivity : AppCompatActivity() {
             setColor(color)
             setStroke(dp(1), Color.rgb(28, 56, 39))
         }
+
+    private fun protocolChip(label: String, key: String): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setPadding(dp(13), 0, dp(13), 0)
+            setTextColor(if (activeProtocolFilter == key) Color.rgb(16, 32, 15) else primary)
+            background = rounded(
+                if (activeProtocolFilter == key) accent else surface,
+                dp(18)
+            )
+            setOnClickListener {
+                activeProtocolFilter = key
+                renderProfiles()
+            }
+        }
+
+    private fun addBottomNavigation(root: LinearLayout) {
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = rounded(surface, dp(18))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        fun item(label: String, active: Boolean, action: () -> Unit): TextView =
+            TextView(this).apply {
+                text = label
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(if (active) Color.rgb(183, 245, 107) else secondary)
+                layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f)
+                setOnClickListener { action() }
+            }
+        nav.addView(item("⌂\\nГлавная", false) {
+            startActivity(Intent(this, MainActivity::class.java))
+            finish()
+        })
+        nav.addView(item("▤\\nСерверы", true) { })
+        nav.addView(item("⚙\\nНастройки", false) {
+            startActivity(Intent(this, SettingsActivity::class.java))
+            finish()
+        })
+        root.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(60)).apply {
+            topMargin = dp(8)
+        })
+    }
 
     private fun actionButton(label: String, action: () -> Unit): Button =
         Button(this).apply {
@@ -191,6 +262,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
         val query = if (::searchInput.isInitialized) searchInput.text.toString().trim().lowercase() else ""
         val profiles = NexusProfilesStore.list(this)
             .filter { !favoritesOnly || it.favorite }
+            .filter { activeProtocolFilter == "ALL" || it.protocol.equals(activeProtocolFilter, ignoreCase = true) }
             .filter {
                 query.isBlank() ||
                     it.name.lowercase().contains(query) ||
@@ -218,7 +290,22 @@ class NexusConnectionsActivity : AppCompatActivity() {
             listContainer.addView(empty)
             return
         }
-        profiles.forEach { profile ->
+        val providerGroups = profiles.groupBy { it.subscriptionUrl }
+        providerGroups.forEach { (source, providerProfiles) ->
+            val providerName = if (source.isBlank()) {
+                "Отдельные серверы"
+            } else {
+                source.substringAfter("://").substringBefore("/").ifBlank { "Подписка" }
+            }
+            val providerHeader = TextView(this).apply {
+                text = providerName + " · " + providerProfiles.size
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(accent)
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+            }
+            listContainer.addView(providerHeader)
+            providerProfiles.forEach { profile ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 background = rounded(surface, dp(16))
@@ -248,7 +335,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
             }
             val state = TextView(this).apply {
                 text = if (NexusVpnService.isRunning && NexusVpnService.activeProfileName == profile.name) "ПОДКЛЮЧЕНО"
-                else if (profile.latencyMs >= 0) "${profile.latencyMs} мс"
+                else if (profile.latencyMs >= 0) "TCP ${profile.latencyMs} мс"
                 else "Сервер"
                 textSize = 11f
                 setTextColor(accent)
@@ -276,7 +363,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
                 NexusProfilesStore.toggleFavorite(this, profile.id)
                 renderProfiles()
             }, LinearLayout.LayoutParams(dp(50), dp(42)).apply { leftMargin = dp(6) })
-            buttons.addView(actionButton("Порт") { checkPort(profile) }, LinearLayout.LayoutParams(dp(62), dp(42)).apply { leftMargin = dp(6) })
+            buttons.addView(actionButton("Проверить") { checkPort(profile) }, LinearLayout.LayoutParams(dp(90), dp(42)).apply { leftMargin = dp(6) })
             buttons.addView(actionButton("Удалить") {
                 AlertDialog.Builder(this)
                     .setMessage("Удалить сервер «${profile.name}»?")
@@ -289,6 +376,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(dp(82), dp(42)).apply { leftMargin = dp(6) })
             card.addView(buttons)
             listContainer.addView(card)
+            }
         }
     }
 
