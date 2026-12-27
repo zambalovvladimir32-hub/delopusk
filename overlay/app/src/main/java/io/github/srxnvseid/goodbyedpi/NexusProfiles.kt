@@ -66,6 +66,18 @@ object NexusProfilesStore {
         return added
     }
 
+    fun get(context: Context, id: String): NexusProfile? =
+        list(context).firstOrNull { it.id == id }
+
+    fun selectedId(context: Context): String? =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("selected_profile", null)
+
+    fun select(context: Context, id: String) {
+        require(list(context).any { it.id == id }) { "Сервер не найден." }
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString("selected_profile", id).apply()
+    }
+
     fun remove(context: Context, id: String) {
         save(context, list(context).filterNot { it.id == id })
     }
