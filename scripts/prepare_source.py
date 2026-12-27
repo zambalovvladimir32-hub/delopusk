@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import shutil
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -15,12 +16,6 @@ REPLACEMENTS = [
     ("app/src/main/cpp/engine/relay.c",
      "#define RELAY_BUF_SIZE       32768",
      "#define RELAY_BUF_SIZE       131072"),
-    ("app/src/main/cpp/hev-socks5-tunnel/third-part/lwip/src/ports/include/lwipopts.h",
-     "#define TCP_WND                         (16 * TCP_MSS)\n#define LWIP_WND_SCALE                  1\n#define TCP_RCV_SCALE                   3",
-     "#define TCP_WND                         (256 * TCP_MSS)\n#define LWIP_WND_SCALE                  1\n#define TCP_RCV_SCALE                   7"),
-    ("app/src/main/cpp/hev-socks5-tunnel/third-part/lwip/src/ports/include/lwipopts.h",
-     "#define TCP_SND_BUF                     (32 * TCP_MSS)",
-     "#define TCP_SND_BUF                     (64 * TCP_MSS)"),
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
      '            Log.i(TAG, "engineRun exited with $rc")',
      '            Log.i(TAG, "engineRun exited with $rc")\n            DiagLog.add("DPI engine exited with code $rc")'),
@@ -102,6 +97,22 @@ def replace_once(path: Path, old: str, new: str) -> None:
         raise SystemExit(f"{path}: expected one occurrence of {old!r}, found {count}")
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
+def tune_lwip_window(path: Path) -> None:
+    """Raise lwIP TCP windows so high-RTT links are not capped by a small BDP."""
+    content = path.read_text(encoding="utf-8")
+    replacements = {
+        "TCP_WND": "#define TCP_WND                         (256 * TCP_MSS)",
+        "TCP_RCV_SCALE": "#define TCP_RCV_SCALE                   7",
+        "TCP_SND_BUF": "#define TCP_SND_BUF                     (64 * TCP_MSS)",
+    }
+    for macro, replacement in replacements.items():
+        pattern = re.compile(rf"(?m)^#define\\s+{macro}\\s+.*$")
+        content, count = pattern.subn(replacement, content)
+        if count != 1:
+            raise SystemExit(f"{path}: expected one #define {macro}, found {count}")
+    path.write_text(content, encoding="utf-8")
+
+
 def merge_strings(path: Path, values: dict[str, str]) -> None:
     if not path.is_file():
         raise SystemExit(f"Required Android resource file is missing: {path}")
@@ -128,6 +139,10 @@ def main() -> None:
 
     for relative, old, new in REPLACEMENTS:
         replace_once(source / relative, old, new)
+
+    tune_lwip_window(
+        source / "app/src/main/cpp/hev-socks5-tunnel/third-part/lwip/src/ports/include/lwipopts.h"
+    )
 
     # Merge only the handful of branded strings into the upstream resource files.
     # Replacing strings.xml wholesale drops hundreds of app resources and breaks builds.
