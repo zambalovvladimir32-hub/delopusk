@@ -152,7 +152,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             currentConfig = config
             server.startOrReloadService(
                 config,
-                OverrideOptions(false, includedPackages, emptyList())
+                OverrideOptions(false, stringIterator(includedPackages), stringIterator(emptyList()))
             )
             isRunning = true
             isStarting = false
