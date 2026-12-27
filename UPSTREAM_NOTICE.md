@@ -25,6 +25,19 @@ The app includes the official embeddable WireGuard Android tunnel artifact:
 
 The library supplies the WireGuard userspace backend (wireguard-go) and Android VPN integration. Its source is not represented as KJ6 NEXUS-authored code.
 
+## sing-box libbox Android
+
+The multi-protocol engine is provided by the prebuilt Android library from:
+
+- Project: https://github.com/singbox-libbox/libbox-android
+- Engine source: https://github.com/SagerNet/sing-box
+- Engine version: sing-box v1.14.11
+- Maven coordinate: `com.github.singbox-libbox:libbox-android:1.14.11`
+- Supported ABIs: arm64-v8a, armeabi-v7a, x86_64, x86; minSdk 24.
+- License: GNU General Public License v3.0. A copy is supplied as [LICENSE-LIBBOX-GPL-3.0](LICENSE-LIBBOX-GPL-3.0).
+
+The library is linked into the Android app and supplies the sing-box protocol engine and VPN runtime. Redistribution of builds containing this component must comply with GPL-3.0, including the applicable source-code and license-notice obligations. The project does not claim authorship of sing-box or libbox.
+
 ## KJ6 NEXUS-specific contributions
 
 - Android application ID: ru.kj6.nativedpi.
