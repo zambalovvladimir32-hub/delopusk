@@ -159,6 +159,32 @@ def redesign_main_layout(path: Path) -> None:
         card.append(detail)
         parent.insert(list(parent).index(subtitle) + 1, card)
 
+    selected = find_by_id(root, "nexusSelectedServer")
+    selected_parent = next(node for node in root.iter() if selected in list(node))
+    if not any(node.get(ANDROID + "id") == "@+id/nexusProviderCard" for node in root.iter()):
+        provider = ET.Element("LinearLayout", {
+            ANDROID + "id": "@+id/nexusProviderCard",
+            ANDROID + "layout_width": "match_parent",
+            ANDROID + "layout_height": "wrap_content",
+            ANDROID + "layout_marginTop": "10dp",
+            ANDROID + "background": "@drawable/bg_card",
+            ANDROID + "orientation": "vertical",
+            ANDROID + "padding": "14dp",
+            ANDROID + "clickable": "true",
+            ANDROID + "focusable": "true",
+        })
+        provider.append(make_text_view(
+            "nexusProviderCaption", "ТЕКУЩИЙ ПРОВАЙДЕР", "10sp", "@color/text_muted", True
+        ))
+        provider.append(make_text_view(
+            "nexusProviderName", "Подписка не добавлена", "15sp", "@color/text_primary", True
+        ))
+        provider_detail = make_text_view(
+            "nexusProviderDetail", "Добавь URL подписки или отдельный сервер", "12sp", "@color/text_secondary"
+        )
+        provider_detail.set(ANDROID + "layout_marginTop", "4dp")
+        provider.append(provider_detail)
+        selected_parent.insert(list(selected_parent).index(selected) + 1, provider)
     footer = find_by_id(root, "footerText")
     footer_parent = next(node for node in root.iter() if footer in list(node))
     if not any(node.get(ANDROID + "id") == "@+id/nexusBottomNavigation" for node in root.iter()):
@@ -253,6 +279,27 @@ def main() -> None:
     add_settings_preferences(app / "src/main/res/xml/settings.xml")
     add_settings_bottom_nav(app / "src/main/res/layout/activity_settings.xml")
 
+    settings_activity = app / "src/main/java/io/github/srxnvseid/goodbyedpi/SettingsActivity.kt"
+    replace_once(
+        settings_activity,
+        """            setPreferencesFromResource(R.xml.settings, rootKey)
+            val ctx = requireContext()""",
+        """            setPreferencesFromResource(R.xml.settings, rootKey)
+            val ctx = requireContext()
+
+            findPreference<Preference>("nexus_servers")?.setOnPreferenceClickListener {
+                startActivity(Intent(ctx, NexusConnectionsActivity::class.java))
+                true
+            }
+            findPreference<Preference>("nexus_app_routing")?.setOnPreferenceClickListener {
+                startActivity(Intent(ctx, AppRoutingActivity::class.java))
+                true
+            }
+            findPreference<Preference>("nexus_wireguard")?.setOnPreferenceClickListener {
+                startActivity(Intent(ctx, WireGuardActivity::class.java))
+                true
+            }""",
+    )
     activity = app / "src/main/java/io/github/srxnvseid/goodbyedpi/MainActivity.kt"
     replace_once(
         activity,
@@ -278,6 +325,8 @@ def main() -> None:
             startActivity(Intent(this, SettingsActivity::class.java))
         }
         findViewById<View>(R.id.nexusSelectedServer).setOnClickListener {
+            startActivity(Intent(this, NexusConnectionsActivity::class.java))
+        }        findViewById<View>(R.id.nexusProviderCard).setOnClickListener {
             startActivity(Intent(this, NexusConnectionsActivity::class.java))
         }
         findViewById<View>(R.id.nexusNavHome).setOnClickListener { }
@@ -322,12 +371,33 @@ def main() -> None:
         val profile = selectedId?.let { NexusProfilesStore.get(this, it) }
         val name = findViewById<TextView>(R.id.nexusSelectedServerName)
         val detail = findViewById<TextView>(R.id.nexusSelectedServerDetail)
+        val providerName = findViewById<TextView>(R.id.nexusProviderName)
+        val providerDetail = findViewById<TextView>(R.id.nexusProviderDetail)
         if (profile == null) {
             name.text = getString(R.string.nexus_select_server)
             detail.text = getString(R.string.nexus_add_server_hint)
+            providerName.text = "Подписка не добавлена"
+            val total = NexusProfilesStore.list(this).size
+            providerDetail.text = if (total == 0) {
+                "Добавь HTTPS-подписку или импортируй ссылку сервера"
+            } else {
+                "Сохранено отдельных серверов: $total"
+            }
         } else {
             name.text = profile.name
             detail.text = profile.protocol.uppercase() + " · " + profile.server + ":" + profile.port
+            val allProfiles = NexusProfilesStore.list(this)
+            val providerProfiles = allProfiles.filter { it.subscriptionUrl == profile.subscriptionUrl }
+            providerName.text = if (profile.subscriptionUrl.isBlank()) {
+                "Отдельные серверы"
+            } else {
+                android.net.Uri.parse(profile.subscriptionUrl).host ?: "Подписка"
+            }
+            providerDetail.text = if (profile.subscriptionUrl.isBlank()) {
+                "Профиль добавлен вручную · всего серверов: ${allProfiles.size}"
+            } else {
+                "В подписке узлов: ${providerProfiles.size} · управление и обновление во вкладке «Серверы»"
+            }
         }
     }
 
@@ -340,8 +410,20 @@ def main() -> None:
             return
         }
         val now = System.currentTimeMillis()
-        val rx = android.net.TrafficStats.getTotalRxBytes().coerceAtLeast(0L)
-        val tx = android.net.TrafficStats.getTotalTxBytes().coerceAtLeast(0L)
+        val routingPrefs = getSharedPreferences("nexus_routing", MODE_PRIVATE)
+        val routingMode = routingPrefs.getString("mode", "INCLUDE") ?: "INCLUDE"
+        val selectedPackages = routingPrefs.getStringSet("included_packages", emptySet()).orEmpty() + packageName
+        val routedUids = if (routingMode == "INCLUDE") {
+            selectedPackages.mapNotNull { app ->
+                runCatching { packageManager.getApplicationInfo(app, 0).uid }.getOrNull()
+            }.distinct()
+        } else emptyList()
+        val rx = if (routingMode == "INCLUDE") {
+            routedUids.sumOf { android.net.TrafficStats.getUidRxBytes(it).coerceAtLeast(0L) }
+        } else android.net.TrafficStats.getTotalRxBytes().coerceAtLeast(0L)
+        val tx = if (routingMode == "INCLUDE") {
+            routedUids.sumOf { android.net.TrafficStats.getUidTxBytes(it).coerceAtLeast(0L) }
+        } else android.net.TrafficStats.getTotalTxBytes().coerceAtLeast(0L)
         val elapsed = if (lastNexusStatsAtMs > 0L) (now - lastNexusStatsAtMs).coerceAtLeast(1L) else 1000L
         val downRate = if (lastNexusRxBytes >= 0L) ((rx - lastNexusRxBytes).coerceAtLeast(0L) * 1000L / elapsed) else 0L
         val upRate = if (lastNexusTxBytes >= 0L) ((tx - lastNexusTxBytes).coerceAtLeast(0L) * 1000L / elapsed) else 0L
