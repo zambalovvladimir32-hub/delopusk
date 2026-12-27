@@ -35,11 +35,11 @@ class AppRoutingActivity : AppCompatActivity() {
         selectedPackages.addAll(prefs.getStringSet("included_packages", emptySet()).orEmpty())
         selectedMode = prefs.getString("mode", "ALL") ?: "ALL"
 
-        val backgroundColor = Color.rgb(9, 7, 17)
-        val surface = Color.rgb(18, 16, 29)
-        val accent = Color.rgb(183, 123, 255)
-        val primary = Color.rgb(245, 241, 255)
-        val secondary = Color.rgb(183, 173, 201)
+        val backgroundColor = Color.rgb(7, 19, 13)
+        val surface = Color.rgb(13, 30, 20)
+        val accent = Color.rgb(183, 245, 107)
+        val primary = Color.rgb(241, 247, 239)
+        val secondary = Color.rgb(177, 193, 180)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -86,7 +86,7 @@ class AppRoutingActivity : AppCompatActivity() {
             background = GradientDrawable().apply {
                 cornerRadius = dp(16).toFloat()
                 setColor(surface)
-                setStroke(dp(1), Color.rgb(98, 71, 165))
+                setStroke(dp(1), Color.rgb(49, 91, 60))
             }
         }
         val ownIcon = ImageView(this).apply {
@@ -161,7 +161,7 @@ class AppRoutingActivity : AppCompatActivity() {
         val done = Button(this).apply {
             text = "Сохранить"
             textSize = 15f
-            setTextColor(Color.rgb(22, 13, 36))
+            setTextColor(Color.rgb(16, 32, 15))
             backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
             setOnClickListener { persistSelection(); finish() }
         }
@@ -201,14 +201,14 @@ class AppRoutingActivity : AppCompatActivity() {
             this.id = id
             text = title
             textSize = 14f
-            setTextColor(Color.rgb(245, 241, 255))
-            buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(183, 123, 255))
+            setTextColor(Color.rgb(241, 247, 239))
+            buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(183, 245, 107))
             setPadding(0, dp(6), 0, dp(2))
         }
         val description = TextView(this).apply {
             this.text = detail
             textSize = 12f
-            setTextColor(Color.rgb(183, 173, 201))
+            setTextColor(Color.rgb(177, 193, 180))
             setPadding(dp(32), 0, 0, dp(8))
         }
         modeGroup.addView(radio)
