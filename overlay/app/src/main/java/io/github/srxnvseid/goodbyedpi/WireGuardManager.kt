@@ -151,7 +151,7 @@ object WireGuardManager {
             return validateConfig(clean.toByteArray(Charsets.UTF_8))
         }
 
-        val interfaceHeader = Regex("(?m)^[ \\t]*\\\\[Interface][ \\t]*$").find(clean)
+        val interfaceHeader = Regex("(?m)^[ \\t]*\\[Interface][ \\t]*$").find(clean)
             ?: throw IllegalArgumentException("В конфигурации отсутствует секция [Interface].")
         val insertAt = interfaceHeader.range.last + 1
         val routed = clean.substring(0, insertAt) + "\n" + applicationRule + clean.substring(insertAt)
