@@ -41,6 +41,7 @@ import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.PlatformInterface
 import io.nekohasekai.libbox.PlatformUser
 import io.nekohasekai.libbox.RoutePrefix
+import io.nekohasekai.libbox.RoutePrefixIterator
 import io.nekohasekai.libbox.ShellSession
 import io.nekohasekai.libbox.SetupOptions
 import io.nekohasekai.libbox.StringIterator
@@ -359,33 +360,35 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             .setMtu(options.mtu)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
 
-        options.inet4Address.forEach { builder.addAddress(it.address, it.prefix) }
-        options.inet6Address.forEach { builder.addAddress(it.address, it.prefix) }
+        val inet4Address = options.inet4Address.toItems()
+        val inet6Address = options.inet6Address.toItems()
+        inet4Address.forEach { builder.addAddress(it.address, it.prefix) }
+        inet6Address.forEach { builder.addAddress(it.address, it.prefix) }
 
         if (options.autoRoute) {
             if (options.dnsMode != DNSModeDisabled) {
-                options.dnsServerAddress.forEach { builder.addDnsServer(it) }
+                options.dnsServerAddress.toItems().forEach { builder.addDnsServer(it) }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val route4 = options.inet4RouteAddress
+                val route4 = options.inet4RouteAddress.toItems()
                 if (route4.isNotEmpty()) route4.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
-                else if (options.inet4Address.isNotEmpty()) builder.addRoute("0.0.0.0", 0)
+                else if (inet4Address.isNotEmpty()) builder.addRoute("0.0.0.0", 0)
 
-                val route6 = options.inet6RouteAddress
+                val route6 = options.inet6RouteAddress.toItems()
                 if (route6.isNotEmpty()) route6.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
-                else if (options.inet6Address.isNotEmpty()) builder.addRoute("::", 0)
+                else if (inet6Address.isNotEmpty()) builder.addRoute("::", 0)
 
-                options.inet4RouteExcludeAddress.forEach { builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
-                options.inet6RouteExcludeAddress.forEach { builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
+                options.inet4RouteExcludeAddress.toItems().forEach { builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
+                options.inet6RouteExcludeAddress.toItems().forEach { builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address), it.prefix)) }
             } else {
-                options.inet4RouteRange.forEach { builder.addRoute(it.address, it.prefix) }
-                options.inet6RouteRange.forEach { builder.addRoute(it.address, it.prefix) }
+                options.inet4RouteRange.toItems().forEach { builder.addRoute(it.address, it.prefix) }
+                options.inet6RouteRange.toItems().forEach { builder.addRoute(it.address, it.prefix) }
             }
 
-            options.includePackage.forEach { packageName ->
+            options.includePackage.toItems().forEach { packageName ->
                 runCatching { builder.addAllowedApplication(packageName) }
             }
-            options.excludePackage.forEach { packageName ->
+            options.excludePackage.toItems().forEach { packageName ->
                 runCatching { builder.addDisallowedApplication(packageName) }
             }
         }
@@ -397,7 +400,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     ProxyInfo.buildDirectProxy(
                         options.httpProxyServer,
                         options.httpProxyServerPort,
-                        options.httpProxyBypassDomain
+                        options.httpProxyBypassDomain.toItems()
                     )
                 )
             }
@@ -492,11 +495,11 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                     index = physical.index,
                     mtu = runCatching { physical.mtu }.getOrDefault(0),
                     name = name,
-                    addresses = addresses,
+                    addresses = stringIterator(addresses),
                     flags = OsConstants.IFF_UP or OsConstants.IFF_RUNNING,
                     type = type,
-                    dnsServer = dnsServers,
-                    gateway = gateways,
+                    dnsServer = stringIterator(dnsServers),
+                    gateway = stringIterator(gateways),
                     metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
                 )
             )
@@ -510,6 +513,25 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun InterfaceAddress.toPrefix(): String =
         "${address.hostAddress}/$networkPrefixLength"
+
+    private fun RoutePrefixIterator.toItems(): List<RoutePrefix> = buildList {
+        while (hasNext()) {
+            val item = next()
+            if (item != null) add(item)
+        }
+    }
+
+    private fun StringIterator.toItems(): List<String> = buildList {
+        while (hasNext()) add(next())
+    }
+
+    private fun stringIterator(values: List<String>): StringIterator =
+        object : StringIterator {
+            private var index = 0
+            override fun len(): Int = values.size
+            override fun hasNext(): Boolean = index < values.size
+            override fun next(): String = values[index++]
+        }
 
     override fun underNetworkExtension(): Boolean = false
     override fun underAppStore(): Boolean = false
