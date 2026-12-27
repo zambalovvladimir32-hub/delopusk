@@ -86,7 +86,8 @@ def main() -> None:
     replace_once(
         layout,
         """                android:text="@string/wireguard_open" />""",
-        """                android:text="@string/wireguard_open" />
+        """                android:text="@string/wireguard_open"
+                android:visibility="gone" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/appRoutingButton"
@@ -94,7 +95,8 @@ def main() -> None:
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:text="@string/app_routing_open" />""",
+                android:text="@string/app_routing_open"
+                android:visibility="gone" />""",
     )
     # Keep language controls in the layout for the existing activity, but use
     # a cleaner client-style home screen without the old language picker.
@@ -128,7 +130,33 @@ def main() -> None:
         check(file.isFile && file.length() in 1L..MAX_CONFIG_BYTES.toLong()) {
             "Сначала импортируй конфигурацию WireGuard (.conf)."
         }
-        return validateConfig(file.readBytes())
+
+        val prefs = context.getSharedPreferences("nexus_routing", Context.MODE_PRIVATE)
+        val mode = prefs.getString("mode", "ALL") ?: "ALL"
+        val selected = prefs.getStringSet("included_packages", emptySet()).orEmpty()
+            .filterTo(mutableSetOf()) { app ->
+                runCatching { context.packageManager.getApplicationInfo(app, 0) }.isSuccess
+            }
+        val rule = when (mode) {
+            "INCLUDE" -> "IncludedApplications = ${(selected + context.packageName).sorted().joinToString(", ")}"
+            "EXCLUDE" -> selected.minus(context.packageName).takeIf { it.isNotEmpty() }
+                ?.let { "ExcludedApplications = ${it.sorted().joinToString(", ")}" }
+            else -> null
+        }
+
+        val source = file.readBytes().toString(Charsets.UTF_8)
+        val clean = source.lineSequence().filterNot { line ->
+            val key = line.substringBefore("#").substringBefore("=").trim()
+            key.equals("IncludedApplications", ignoreCase = true) ||
+                key.equals("ExcludedApplications", ignoreCase = true)
+        }.joinToString("\\n")
+        if (rule == null) return validateConfig(clean.toByteArray(Charsets.UTF_8))
+
+        val interfaceHeader = Regex("(?m)^[ \\t]*\\\\[Interface][ \\t]*$").find(clean)
+            ?: throw IllegalArgumentException("В конфигурации отсутствует секция [Interface].")
+        val insertAt = interfaceHeader.range.last + 1
+        val routed = clean.substring(0, insertAt) + "\\n" + rule + clean.substring(insertAt)
+        return validateConfig(routed.toByteArray(Charsets.UTF_8))
     }""",
         """    private fun loadConfig(context: Context): Config {
         val file = configFile(context)
@@ -182,12 +210,12 @@ def main() -> None:
         "share_text": "KJ6 NEXUS — VPN-клиент и защита соединения для Android. %1$s",
         "wireguard_open": "Добавить сервер WireGuard",
         "wireguard_title": "Сервер WireGuard",
-        "wireguard_help": "Импортируй файл .conf своего сервера. По умолчанию через VPN будет идти только KJ6 NEXUS; другие приложения можно выбрать отдельно.",
+        "wireguard_help": "Импортируй файл .conf своего сервера. По умолчанию весь трафик устройства идёт через VPN. Можно включить или исключить отдельные приложения.",
         "app_routing_open": "Приложения через VPN",
         "app_routing_title": "Маршрутизация приложений",
-        "app_routing_description": "Через туннель идут только KJ6 NEXUS и приложения, которые ты отметишь. Остальные подключаются напрямую.",
+        "app_routing_description": "По умолчанию весь трафик устройства идёт через VPN. Можно выбрать приложения для включения в туннель или обхода VPN.",
         "app_routing_always_included": "KJ6 NEXUS — всегда включён",
-        "app_routing_empty": "Пока выбрано только KJ6 NEXUS. Отметь приложения, которым нужен защищённый туннель.",
+        "app_routing_empty": "Выбери режим маршрутизации и отметь приложения, если нужно ограничить туннель.",
         "app_routing_done": "Готово",
         "app_routing_count": "Выбрано приложений: %1$d",
         "app_routing_search": "Список приложений",
