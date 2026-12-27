@@ -10,6 +10,38 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPLACEMENTS = [
+    ("app/src/test/java/io/github/srxnvseid/goodbyedpi/ProtectionTest.kt",
+     """    @Test
+    fun auto_reuses_what_it_remembers_until_it_gets_worse_or_old() {
+        val known = AutoResult("alternative", 6, now - 1000)
+        val tried = mutableListOf<String>()
+        assertEquals(known, search(known, mapOf("alternative" to 6), tried))
+        assertEquals(listOf("alternative"), tried)
+        assertEquals(
+            "standard",
+            search(known, mapOf("alternative" to 3, "standard" to 7, "classic" to 0, "fast" to 0))?.mode
+        )
+        val old = AutoResult("alternative", 6, 0L)
+        assertEquals("fast", search(old, mapOf("alternative" to 6, "standard" to 6, "classic" to 0, "fast" to total))?.mode)
+    }""",
+     """    @Test
+    fun auto_rechecks_partial_memory_and_reuses_only_a_perfect_recent_profile() {
+        val partial = AutoResult("alternative", 6, now - 1000)
+        val tried = mutableListOf<String>()
+        assertEquals(
+            "standard",
+            search(partial, mapOf("alternative" to 6, "fast" to 5, "standard" to 7, "classic" to 0), tried)?.mode
+        )
+        assertEquals(listOf("alternative", "fast", "standard", "classic"), tried)
+
+        val perfect = AutoResult("alternative", total, now - 1000)
+        tried.clear()
+        assertEquals(perfect, search(perfect, mapOf("alternative" to total), tried))
+        assertEquals(listOf("alternative"), tried)
+
+        val old = AutoResult("alternative", total, 0L)
+        assertEquals("fast", search(old, mapOf("alternative" to total, "standard" to total, "classic" to 0, "fast" to total))?.mode)
+    }"""),
     # Keep tunnel buffers at supported defaults; task stack must cover the TCP buffer.
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/AutoMode.kt",
      """        if (remembered != null && firstScore > 0 && firstScore >= remembered.score &&
