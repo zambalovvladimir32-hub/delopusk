@@ -11,6 +11,8 @@ import android.widget.Button
 import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -19,6 +21,8 @@ class AppRoutingActivity : AppCompatActivity() {
     private val selectedPackages = mutableSetOf<String>()
     private lateinit var countText: TextView
     private lateinit var listContainer: LinearLayout
+    private lateinit var modeGroup: RadioGroup
+    private var selectedMode: String = "ALL"
 
     private val prefs by lazy {
         getSharedPreferences("nexus_routing", MODE_PRIVATE)
@@ -29,6 +33,7 @@ class AppRoutingActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet("included_packages", emptySet()).orEmpty())
+        selectedMode = prefs.getString("mode", "ALL") ?: "ALL"
 
         val backgroundColor = Color.rgb(9, 7, 17)
         val surface = Color.rgb(18, 16, 29)
@@ -55,7 +60,7 @@ class AppRoutingActivity : AppCompatActivity() {
             setOnClickListener { finish() }
         }
         val title = TextView(this).apply {
-            text = "Приложения"
+            text = "Маршрутизация"
             textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(primary)
@@ -66,7 +71,7 @@ class AppRoutingActivity : AppCompatActivity() {
         root.addView(header)
 
         val description = TextView(this).apply {
-            text = "Через защищённый туннель пойдут только отмеченные приложения. Остальные будут использовать обычное подключение."
+            text = "Выбери, какие приложения будут использовать защищённое подключение KJ6 NEXUS."
             textSize = 14f
             setTextColor(secondary)
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -89,7 +94,7 @@ class AppRoutingActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
         }
         val ownText = TextView(this).apply {
-            text = "KJ6 NEXUS\nВсегда включён в список туннеля"
+            text = "KJ6 NEXUS\nСлужебный трафик приложения"
             textSize = 14f
             setTextColor(primary)
             setPadding(dp(12), 0, 0, 0)
@@ -97,6 +102,28 @@ class AppRoutingActivity : AppCompatActivity() {
         ownCard.addView(ownIcon)
         ownCard.addView(ownText)
         root.addView(ownCard)
+
+        val modeTitle = TextView(this).apply {
+            text = "Режим VPN"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(primary)
+            setPadding(0, dp(18), 0, dp(6))
+        }
+        root.addView(modeTitle)
+
+        modeGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat()
+                setColor(surface)
+            }
+        }
+        addMode("ALL", "Все приложения", "Весь трафик телефона идёт через VPN.")
+        addMode("INCLUDE", "Только выбранные", "Через VPN идут только отмеченные приложения.")
+        addMode("EXCLUDE", "Исключить выбранные", "Отмеченные приложения подключаются напрямую.")
+        root.addView(modeGroup)
 
         countText = TextView(this).apply {
             textSize = 13f
@@ -123,7 +150,7 @@ class AppRoutingActivity : AppCompatActivity() {
         )
 
         val footerNote = TextView(this).apply {
-            text = "Сейчас по умолчанию выбран только KJ6 NEXUS. Добавь браузер, мессенджер или другую программу, если хочешь пустить её трафик через сервер."
+            text = "По умолчанию защищается весь трафик. Выбери режим выше, чтобы ограничить туннель конкретными приложениями."
             textSize = 12f
             setTextColor(secondary)
             setLineSpacing(dp(2).toFloat(), 1f)
@@ -132,7 +159,7 @@ class AppRoutingActivity : AppCompatActivity() {
         root.addView(footerNote)
 
         val done = Button(this).apply {
-            text = "Готово"
+            text = "Сохранить"
             textSize = 15f
             setTextColor(Color.rgb(22, 13, 36))
             backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
@@ -146,6 +173,46 @@ class AppRoutingActivity : AppCompatActivity() {
         setContentView(root)
         populateApps(primary, secondary, surface, accent)
         updateCount()
+        modeGroup.check(
+            when (selectedMode) {
+                "INCLUDE" -> 2
+                "EXCLUDE" -> 3
+                else -> 1
+            }
+        )
+        modeGroup.setOnCheckedChangeListener { _, checkedId ->
+            selectedMode = when (checkedId) {
+                2 -> "INCLUDE"
+                3 -> "EXCLUDE"
+                else -> "ALL"
+            }
+            persistSelection()
+            updateCount()
+        }
+    }
+
+    private fun addMode(value: String, title: String, detail: String) {
+        val id = when (value) {
+            "INCLUDE" -> 2
+            "EXCLUDE" -> 3
+            else -> 1
+        }
+        val radio = RadioButton(this).apply {
+            this.id = id
+            text = title
+            textSize = 14f
+            setTextColor(Color.rgb(245, 241, 255))
+            buttonTintList = android.content.res.ColorStateList.valueOf(Color.rgb(183, 123, 255))
+            setPadding(0, dp(6), 0, dp(2))
+        }
+        val description = TextView(this).apply {
+            this.text = detail
+            textSize = 12f
+            setTextColor(Color.rgb(183, 173, 201))
+            setPadding(dp(32), 0, 0, dp(8))
+        }
+        modeGroup.addView(radio)
+        modeGroup.addView(description)
     }
 
     private fun populateApps(primary: Int, secondary: Int, surface: Int, accent: Int) {
@@ -214,10 +281,22 @@ class AppRoutingActivity : AppCompatActivity() {
     }
 
     private fun persistSelection() {
-        prefs.edit().putStringSet("included_packages", selectedPackages.toSet()).apply()
+        prefs.edit()
+            .putString("mode", selectedMode)
+            .putStringSet("included_packages", selectedPackages.toSet())
+            .apply()
     }
 
     private fun updateCount() {
-        countText.text = "Выбрано приложений: ${selectedPackages.size} + KJ6 NEXUS"
+        val modeText = when (selectedMode) {
+            "INCLUDE" -> "Только выбранные: "
+            "EXCLUDE" -> "Исключено из VPN: "
+            else -> "Режим: весь трафик"
+        }
+        countText.text = if (selectedMode == "ALL") {
+            modeText
+        } else {
+            "$modeText${selectedPackages.size}"
+        }
     }
 }
