@@ -26,13 +26,9 @@ import io.nekohasekai.libbox.BridgeSession
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
 import io.nekohasekai.libbox.ConnectionOwner
-import io.nekohasekai.libbox.DNSModeDisabled
-import io.nekohasekai.libbox.InterfaceTypeCellular
-import io.nekohasekai.libbox.InterfaceTypeEthernet
-import io.nekohasekai.libbox.InterfaceTypeOther
-import io.nekohasekai.libbox.InterfaceTypeWIFI
 import io.nekohasekai.libbox.InterfaceUpdateListener
 import io.nekohasekai.libbox.LocalDNSTransport
+import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.NeighborUpdateListener
 import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
 import io.nekohasekai.libbox.NetworkInterfaceIterator
@@ -48,8 +44,6 @@ import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.SystemProxyStatus
 import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
-import io.nekohasekai.libbox.newCommandServer
-import io.nekohasekai.libbox.setup
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -145,7 +139,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 .toList()
 
             ensureLibboxSetup()
-            val server = checkNotNull(newCommandServer(this, this)) { "Не удалось создать sing-box runtime." }
+            val server = checkNotNull(Libbox.newCommandServer(this, this)) { "Не удалось создать sing-box runtime." }
             server.start()
             commandServer = server
             val config = makeConfig(profile)
@@ -315,7 +309,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         commandServer = null
         if (server != null) {
             runCatching { server.closeService() }
-            runCatching { server.goClose() }
+            runCatching { server.close() }
         }
     }
 
@@ -366,7 +360,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         inet6Address.forEach { builder.addAddress(it.address, it.prefix) }
 
         if (options.autoRoute) {
-            if (options.dnsMode != DNSModeDisabled) {
+            if (options.dnsMode != Libbox.DNSModeDisabled) {
                 options.dnsServerAddress.toItems().forEach { builder.addDnsServer(it) }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -393,7 +387,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             }
         }
 
-        if (options.httpProxyEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (options.isHTTPProxyEnabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             proxyAvailable = true
             if (proxyEnabled) {
                 builder.setHttpProxy(
@@ -481,10 +475,10 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             val name = properties.interfaceName ?: continue
             val physical = networkInterfaces.firstOrNull { it.name == name } ?: continue
             val type = when {
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> InterfaceTypeWIFI
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> InterfaceTypeCellular
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> InterfaceTypeEthernet
-                else -> InterfaceTypeOther
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Libbox.InterfaceTypeWIFI
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Libbox.InterfaceTypeCellular
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Libbox.InterfaceTypeEthernet
+                else -> Libbox.InterfaceTypeOther
             }
             val addresses = physical.interfaceAddresses.map { it.toPrefix() }
             val dnsServers = properties.dnsServers.mapNotNull { it.hostAddress }
