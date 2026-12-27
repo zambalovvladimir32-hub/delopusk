@@ -122,84 +122,6 @@ def main() -> None:
         }""",
     )
 
-    manager = source / "app/src/main/java/io/github/srxnvseid/goodbyedpi/WireGuardManager.kt"
-    replace_once(
-        manager,
-        """    private fun loadConfig(context: Context): Config {
-        val file = configFile(context)
-        check(file.isFile && file.length() in 1L..MAX_CONFIG_BYTES.toLong()) {
-            "Сначала импортируй конфигурацию WireGuard (.conf)."
-        }
-
-        val prefs = context.getSharedPreferences("nexus_routing", Context.MODE_PRIVATE)
-        val mode = prefs.getString("mode", "ALL") ?: "ALL"
-        val selected = prefs.getStringSet("included_packages", emptySet()).orEmpty()
-            .filterTo(mutableSetOf()) { app ->
-                runCatching { context.packageManager.getApplicationInfo(app, 0) }.isSuccess
-            }
-        val rule = when (mode) {
-            "INCLUDE" -> "IncludedApplications = ${(selected + context.packageName).sorted().joinToString(", ")}"
-            "EXCLUDE" -> selected.minus(context.packageName).takeIf { it.isNotEmpty() }
-                ?.let { "ExcludedApplications = ${it.sorted().joinToString(", ")}" }
-            else -> null
-        }
-
-        val source = file.readBytes().toString(Charsets.UTF_8)
-        val clean = source.lineSequence().filterNot { line ->
-            val key = line.substringBefore("#").substringBefore("=").trim()
-            key.equals("IncludedApplications", ignoreCase = true) ||
-                key.equals("ExcludedApplications", ignoreCase = true)
-        }.joinToString("\\n")
-        if (rule == null) return validateConfig(clean.toByteArray(Charsets.UTF_8))
-
-        val interfaceHeader = Regex("(?m)^[ \\t]*\\\\[Interface][ \\t]*$").find(clean)
-            ?: throw IllegalArgumentException("В конфигурации отсутствует секция [Interface].")
-        val insertAt = interfaceHeader.range.last + 1
-        val routed = clean.substring(0, insertAt) + "\\n" + rule + clean.substring(insertAt)
-        return validateConfig(routed.toByteArray(Charsets.UTF_8))
-    }""",
-        """    private fun loadConfig(context: Context): Config {
-        val file = configFile(context)
-        check(file.isFile && file.length() in 1L..MAX_CONFIG_BYTES.toLong()) {
-            "Сначала импортируй конфигурацию WireGuard (.conf)."
-        }
-
-        // Default route policy: only KJ6 NEXUS itself is included. The user can
-        // explicitly add apps in AppRoutingActivity. Every other app stays
-        // outside the Android VPN interface and uses its normal connection.
-        val selected = context.getSharedPreferences("nexus_routing", Context.MODE_PRIVATE)
-            .getStringSet("included_packages", emptySet())
-            .orEmpty()
-            .toMutableSet()
-        val installedPackages = selected.filterTo(mutableSetOf()) { packageName ->
-            try {
-                context.packageManager.getApplicationInfo(packageName, 0)
-                true
-            } catch (_: Exception) {
-                false
-            }
-        }
-        selected.clear()
-        selected.addAll(installedPackages)
-        selected.add(context.packageName)
-
-        val source = file.readBytes().toString(Charsets.UTF_8)
-        val withoutOldAppRules = source.lineSequence().filterNot { line ->
-            val key = line.substringBefore("#").substringBefore("=").trim()
-            key.equals("IncludedApplications", ignoreCase = true) ||
-                key.equals("ExcludedApplications", ignoreCase = true)
-        }.joinToString("\\n")
-
-        val interfaceHeader = Regex("(?m)^[ \\t]*\\\\[Interface][ \\t]*$").find(withoutOldAppRules)
-            ?: throw IllegalArgumentException("В конфигурации отсутствует секция [Interface].")
-        val insertAt = interfaceHeader.range.last + 1
-        val appRule = "\\nIncludedApplications = ${selected.sorted().joinToString(", ")}\\n"
-        val routedConfig = withoutOldAppRules.substring(0, insertAt) + appRule +
-            withoutOldAppRules.substring(insertAt).trimStart('\\n')
-        return validateConfig(routedConfig.toByteArray(Charsets.UTF_8))
-    }""",
-    )
-
     values = {
         "app_name": "KJ6 NEXUS",
         "footer_format": "KJ6 NEXUS · v%1$s",
@@ -210,12 +132,12 @@ def main() -> None:
         "share_text": "KJ6 NEXUS — VPN-клиент и защита соединения для Android. %1$s",
         "wireguard_open": "Добавить сервер WireGuard",
         "wireguard_title": "Сервер WireGuard",
-        "wireguard_help": "Импортируй файл .conf своего сервера. По умолчанию весь трафик устройства идёт через VPN. Можно включить или исключить отдельные приложения.",
+        "wireguard_help": "Импортируй файл .conf. По умолчанию через VPN идёт только KJ6 NEXUS; другие приложения можно добавить отдельно.",
         "app_routing_open": "Приложения через VPN",
         "app_routing_title": "Маршрутизация приложений",
-        "app_routing_description": "По умолчанию весь трафик устройства идёт через VPN. Можно выбрать приложения для включения в туннель или обхода VPN.",
+        "app_routing_description": "По умолчанию через VPN идёт только KJ6 NEXUS. Выбери дополнительные приложения или переключись на режим обхода.",
         "app_routing_always_included": "KJ6 NEXUS — всегда включён",
-        "app_routing_empty": "Выбери режим маршрутизации и отметь приложения, если нужно ограничить туннель.",
+        "app_routing_empty": "По умолчанию выбран только KJ6 NEXUS. Отметь приложения, которым тоже нужен VPN.",
         "app_routing_done": "Готово",
         "app_routing_count": "Выбрано приложений: %1$d",
         "app_routing_search": "Список приложений",
@@ -229,7 +151,7 @@ def main() -> None:
     set_colors(source / "app/src/main/res/values/colors.xml")
 
     print("KJ6 NEXUS branding applied.")
-    print("WireGuard defaults to full-device routing; per-app include/exclude modes are configurable.")
+    print("WireGuard defaults to KJ6 NEXUS plus selected apps; include/exclude modes are configurable.")
     print("Existing application ID and signing identity are unchanged.")
 
 
