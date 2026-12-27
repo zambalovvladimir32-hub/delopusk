@@ -132,10 +132,11 @@ object WireGuardManager {
             .filterTo(mutableSetOf()) { app ->
                 runCatching { context.packageManager.getApplicationInfo(app, 0) }.isSuccess
             }
+        val included = (selected + context.packageName).sorted().joinToString(", ")
+        val excluded = selected.minus(context.packageName).sorted().joinToString(", ")
         val applicationRule = when (mode) {
-            "INCLUDE" -> "IncludedApplications = \${(selected + context.packageName).sorted().joinToString(", ")}"
-            "EXCLUDE" -> selected.minus(context.packageName).takeIf { it.isNotEmpty() }
-                ?.let { "ExcludedApplications = \${it.sorted().joinToString(", ")}" }
+            "INCLUDE" -> "IncludedApplications = $included"
+            "EXCLUDE" -> excluded.takeIf { it.isNotEmpty() }?.let { "ExcludedApplications = $it" }
             else -> null
         }
 
@@ -144,16 +145,16 @@ object WireGuardManager {
             val key = line.substringBefore("#").substringBefore("=").trim()
             key.equals("IncludedApplications", ignoreCase = true) ||
                 key.equals("ExcludedApplications", ignoreCase = true)
-        }.joinToString("\\n")
+        }.joinToString("\n")
 
         if (applicationRule == null) {
             return validateConfig(clean.toByteArray(Charsets.UTF_8))
         }
 
-        val interfaceHeader = Regex("(?m)^[ \\\\t]*\\\\[Interface][ \\\\t]*$").find(clean)
+        val interfaceHeader = Regex("(?m)^[ \\t]*\\\\[Interface][ \\t]*$").find(clean)
             ?: throw IllegalArgumentException("В конфигурации отсутствует секция [Interface].")
         val insertAt = interfaceHeader.range.last + 1
-        val routed = clean.substring(0, insertAt) + "\\n" + applicationRule + clean.substring(insertAt)
+        val routed = clean.substring(0, insertAt) + "\n" + applicationRule + clean.substring(insertAt)
         return validateConfig(routed.toByteArray(Charsets.UTF_8))
     }
     /**
