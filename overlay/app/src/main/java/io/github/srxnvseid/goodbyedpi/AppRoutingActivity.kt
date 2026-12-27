@@ -22,7 +22,7 @@ class AppRoutingActivity : AppCompatActivity() {
     private lateinit var countText: TextView
     private lateinit var listContainer: LinearLayout
     private lateinit var modeGroup: RadioGroup
-    private var selectedMode: String = "ALL"
+    private var selectedMode: String = "INCLUDE"
 
     private val prefs by lazy {
         getSharedPreferences("nexus_routing", MODE_PRIVATE)
@@ -33,7 +33,7 @@ class AppRoutingActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet("included_packages", emptySet()).orEmpty())
-        selectedMode = prefs.getString("mode", "ALL") ?: "ALL"
+        selectedMode = prefs.getString("mode", "INCLUDE") ?: "INCLUDE"
 
         val backgroundColor = Color.rgb(7, 19, 13)
         val surface = Color.rgb(13, 30, 20)
@@ -71,7 +71,7 @@ class AppRoutingActivity : AppCompatActivity() {
         root.addView(header)
 
         val description = TextView(this).apply {
-            text = "Выбери, какие приложения будут использовать защищённое подключение KJ6 NEXUS."
+            text = "По умолчанию через VPN работает только KJ6 NEXUS. Отметь дополнительные приложения, которым тоже нужен туннель."
             textSize = 14f
             setTextColor(secondary)
             setLineSpacing(dp(3).toFloat(), 1f)
@@ -150,7 +150,7 @@ class AppRoutingActivity : AppCompatActivity() {
         )
 
         val footerNote = TextView(this).apply {
-            text = "По умолчанию защищается весь трафик. Выбери режим выше, чтобы ограничить туннель конкретными приложениями."
+            text = "Режим «Только выбранные» включён по умолчанию: сам KJ6 NEXUS и отмеченные приложения идут через VPN. Остальные приложения подключаются напрямую."
             textSize = 12f
             setTextColor(secondary)
             setLineSpacing(dp(2).toFloat(), 1f)
