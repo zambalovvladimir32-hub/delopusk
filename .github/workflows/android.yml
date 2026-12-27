@@ -68,7 +68,7 @@ jobs:
         working-directory: upstream
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease -PversionName=0.1.0
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease -PversionName=0.2.0
 
       - name: Upload installable APKs
         uses: actions/upload-artifact@v4
