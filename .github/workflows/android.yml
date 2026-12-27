@@ -1,4 +1,4 @@
-name: Build KJ6 Native DPI APK
+name: Build VANTA VPN APK
 
 on:
   workflow_dispatch:
@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ARM64 and universal APK
+    name: Build VANTA VPN ARM64 and universal APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout KJ6 project
@@ -91,8 +91,11 @@ jobs:
             "ndk;28.2.13676358" \
             "cmake;3.22.1"
 
-      - name: Apply KJ6 branding and preserve Android resources
+      - name: Apply base Android resources and WireGuard client
         run: python3 scripts/prepare_source.py --source upstream
+
+      - name: Apply VANTA VPN branding and per-app routing
+        run: python3 scripts/prepare_vanta.py --source upstream
 
       - name: Validate WireGuard server installer
         run: bash -n server/setup-wireguard.sh
@@ -149,7 +152,7 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag_name: ${{ env.RELEASE_TAG }}
-          name: KJ6 Native DPI ${{ env.RELEASE_TAG }}
+          name: VANTA VPN ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
           body_path: CHANGELOG_RU.md
           files: |
@@ -161,7 +164,7 @@ jobs:
       - name: Upload installable APKs
         uses: actions/upload-artifact@v4
         with:
-          name: kj6-native-dpi-apk-v${{ env.VERSION_NAME }}
+          name: vanta-vpn-apk-v${{ env.VERSION_NAME }}
           path: upstream/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
