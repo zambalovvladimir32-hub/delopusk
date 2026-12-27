@@ -523,7 +523,7 @@ def main() -> None:
         "nexus_add_server_hint": "Add a subscription or server node",
         "nexus_stats_off": "↓ —     ↑ —     • VPN disconnected",
         "nexus_connected": "VPN connected",
-        "nexus_connected_detail": "sing-box · all device traffic",
+        "nexus_connected_detail": "sing-box · selected apps only",
         "nexus_connect": "Connect",
         "nexus_disconnect": "Disconnect",
         "nexus_add_subscription": "Add subscription or server",
@@ -537,7 +537,7 @@ def main() -> None:
         "nexus_servers_open": "Серверы и подписки",
         "nexus_settings_category": "VPN и подписки",
         "nexus_app_routing_title": "Прокси по приложениям",
-        "nexus_app_routing_summary": "Весь трафик через VPN или выбор приложений для включения и обхода",
+        "nexus_app_routing_summary": "По умолчанию VPN работает только для KJ6 NEXUS; остальные приложения можно добавить или исключить",
         "nexus_servers_summary": "Провайдеры, список серверов, избранное и обновление подписок",
         "nexus_wireguard_title": "Импорт профиля WireGuard",
         "nexus_wireguard_summary": "Добавить существующую конфигурацию .conf",
@@ -545,7 +545,7 @@ def main() -> None:
         "nexus_add_server_hint": "Добавь подписку или отдельный сервер",
         "nexus_stats_off": "↓ —     ↑ —     • VPN не подключён",
         "nexus_connected": "VPN подключён",
-        "nexus_connected_detail": "sing-box · весь трафик устройства",
+        "nexus_connected_detail": "sing-box · только выбранные приложения",
         "nexus_connect": "Подключить",
         "nexus_disconnect": "Отключить",
         "nexus_add_subscription": "Добавить подписку или сервер",
@@ -560,7 +560,7 @@ def main() -> None:
     merge_strings(resources / "values-ru/strings.xml", russian_strings)
 
     print("KJ6 NEXUS sing-box dashboard, server list and settings navigation applied.")
-    print("Default policy: whole device; per-app include and exclude modes are available.")
+    print("Default policy: KJ6 NEXUS and explicitly selected apps only.")
     print("Existing application ID and signing setup remain unchanged.")
 
 
