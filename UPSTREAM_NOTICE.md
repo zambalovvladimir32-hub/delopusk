@@ -1,5 +1,7 @@
 # Third-party notices
 
+## GoodbyeDPI Android
+
 KJ6 Native DPI is a branded Android build derived from **GoodbyeDPI Android** by Said Sarukhanov (@srxnvseid), pinned to upstream tag v0.7.0:
 
 https://github.com/srxnvseid/goodbyedpi-android
@@ -12,11 +14,24 @@ The upstream project acknowledges, among others:
 - heiher/hev-socks5-tunnel — TUN/SOCKS5 transport.
 - Contributors listed in the upstream NOTICE.md.
 
-KJ6-specific contributions:
+## WireGuard Android Tunnel Library
+
+The app includes the official embeddable WireGuard Android tunnel artifact:
+
+- Maven coordinate: com.wireguard.android:tunnel:1.0.20260102
+- Source: https://git.zx2c4.com/wireguard-android
+- Artifact metadata and license: https://central.sonatype.com/artifact/com.wireguard.android/tunnel/1.0.20260102
+- License: Apache License 2.0 — https://www.apache.org/licenses/LICENSE-2.0
+
+The library supplies the WireGuard userspace backend (wireguard-go) and Android VPN integration. Its source is not represented as KJ6-authored code.
+
+## KJ6-specific contributions
+
 - Android application ID: ru.kj6.nativedpi.
 - KJ6 app branding and launcher icons.
 - Repository, issue and release links.
 - Build preparation script and GitHub Actions workflow.
-- Russian device-specific documentation.
+- WireGuard configuration import and app integration.
+- Ubuntu WireGuard server setup script and Russian documentation.
 
-Preserve the upstream LICENSE and NOTICE.md when redistributing the APK or source.
+Preserve the upstream LICENSE and NOTICE.md and the applicable Apache 2.0 license when redistributing the APK or source.
