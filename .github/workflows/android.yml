@@ -68,7 +68,7 @@ jobs:
         working-directory: upstream
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleRelease -PversionName=0.2.1
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease -PversionName=0.2.2
 
       - name: Verify APK signature and in-place upgrade identity
         shell: bash
