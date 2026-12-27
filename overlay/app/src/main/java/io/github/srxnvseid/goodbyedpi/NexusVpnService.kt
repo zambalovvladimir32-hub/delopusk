@@ -75,6 +75,8 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             private set
         @Volatile var activeProfileName: String = ""
             private set
+        @Volatile var connectedAtMs: Long = 0L
+            private set
         @Volatile private var setupCompleted = false
 
         fun stop(context: Context) {
@@ -142,6 +144,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             server.startOrReloadService(config, overrideOptions())
             isRunning = true
             isStarting = false
+            connectedAtMs = System.currentTimeMillis()
             getSystemService(NotificationManager::class.java)
                 .notify(NOTIFICATION_ID, notification("Подключено · ${profile.name}"))
             Log.i(TAG, "Connected: ${profile.protocol} ${profile.server}:${profile.port}")
@@ -153,6 +156,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             isRunning = false
             isStarting = false
             activeProfileName = ""
+            connectedAtMs = 0L
             tunnelDescriptor?.close()
             tunnelDescriptor = null
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -310,6 +314,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         isStarting = false
         isRunning = false
         activeProfileName = ""
+        connectedAtMs = 0L
         commandServer?.let { server ->
             runCatching { server.closeService() }
             runCatching { server.goClose() }
