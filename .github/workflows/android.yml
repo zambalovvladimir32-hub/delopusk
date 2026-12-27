@@ -85,13 +85,6 @@ jobs:
           ref: v1.15.0-beta.6
           path: sing-box-core
 
-      - name: Checkout Android libbox builder
-        uses: actions/checkout@v4
-        with:
-          repository: singbox-libbox/libbox-android
-          ref: main
-          path: libbox-builder
-
       - name: Install Android SDK components
         shell: bash
         run: |
@@ -108,21 +101,19 @@ jobs:
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
-            "ndk;28.2.13676358" \
+            "ndk;28.0.13004108" \
             "cmake;3.22.1"
 
       - name: Build multi-ABI sing-box libbox for Android
+        working-directory: sing-box-core
         shell: bash
         run: |
           set -euo pipefail
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.0.13004108"
           test -d "$ANDROID_NDK_HOME"
-          mkdir -p upstream/app/libs
-          ./libbox-builder/scripts/build_android.sh \
-            "$GITHUB_WORKSPACE/sing-box-core" \
-            "1.15.0-beta.6" \
-            "$GITHUB_WORKSPACE/upstream/app/libs"
-          test -s upstream/app/libs/libbox.aar
+          mkdir -p "$GITHUB_WORKSPACE/upstream/app/libs"
+          make lib_android OUT="$GITHUB_WORKSPACE/upstream/app/libs" VERSION="1.15.0-beta.6"
+          test -s "$GITHUB_WORKSPACE/upstream/app/libs/libbox.aar"
 
       - name: Apply base Android resources and WireGuard client
         run: python3 scripts/prepare_source.py --source upstream
