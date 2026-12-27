@@ -21,7 +21,7 @@ class AppRoutingActivity : AppCompatActivity() {
     private lateinit var listContainer: LinearLayout
 
     private val prefs by lazy {
-        getSharedPreferences("vanta_routing", MODE_PRIVATE)
+        getSharedPreferences("nexus_routing", MODE_PRIVATE)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -30,11 +30,11 @@ class AppRoutingActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet("included_packages", emptySet()).orEmpty())
 
-        val background = Color.rgb(7, 19, 13)
-        val surface = Color.rgb(13, 30, 20)
-        val accent = Color.rgb(183, 245, 107)
-        val primary = Color.rgb(241, 247, 239)
-        val secondary = Color.rgb(177, 193, 180)
+        val background = Color.rgb(9, 7, 17)
+        val surface = Color.rgb(18, 16, 29)
+        val accent = Color.rgb(183, 123, 255)
+        val primary = Color.rgb(245, 241, 255)
+        val secondary = Color.rgb(183, 173, 201)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -81,7 +81,7 @@ class AppRoutingActivity : AppCompatActivity() {
             background = GradientDrawable().apply {
                 cornerRadius = dp(16).toFloat()
                 setColor(surface)
-                setStroke(dp(1), Color.rgb(49, 91, 60))
+                setStroke(dp(1), Color.rgb(98, 71, 165))
             }
         }
         val ownIcon = ImageView(this).apply {
@@ -89,7 +89,7 @@ class AppRoutingActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
         }
         val ownText = TextView(this).apply {
-            text = "VANTA VPN\nВсегда включён в список туннеля"
+            text = "KJ6 NEXUS\nВсегда включён в список туннеля"
             textSize = 14f
             setTextColor(primary)
             setPadding(dp(12), 0, 0, 0)
@@ -123,7 +123,7 @@ class AppRoutingActivity : AppCompatActivity() {
         )
 
         val footerNote = TextView(this).apply {
-            text = "Сейчас по умолчанию выбран только VANTA VPN. Добавь браузер, мессенджер или другую программу, если хочешь пустить её трафик через сервер."
+            text = "Сейчас по умолчанию выбран только KJ6 NEXUS. Добавь браузер, мессенджер или другую программу, если хочешь пустить её трафик через сервер."
             textSize = 12f
             setTextColor(secondary)
             setLineSpacing(dp(2).toFloat(), 1f)
@@ -134,7 +134,7 @@ class AppRoutingActivity : AppCompatActivity() {
         val done = Button(this).apply {
             text = "Готово"
             textSize = 15f
-            setTextColor(Color.rgb(16, 32, 15))
+            setTextColor(Color.rgb(22, 13, 36))
             backgroundTintList = android.content.res.ColorStateList.valueOf(accent)
             setOnClickListener { persistSelection(); finish() }
         }
@@ -218,6 +218,6 @@ class AppRoutingActivity : AppCompatActivity() {
     }
 
     private fun updateCount() {
-        countText.text = "Выбрано приложений: ${selectedPackages.size} + VANTA VPN"
+        countText.text = "Выбрано приложений: ${selectedPackages.size} + KJ6 NEXUS"
     }
 }
