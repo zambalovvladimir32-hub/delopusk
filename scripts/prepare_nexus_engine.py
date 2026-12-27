@@ -77,9 +77,9 @@ rootProject.name""",
     )
     replace_once(
         manifest,
-        \'\'\'        <service
-            android:name=".DpiVpnService"\'\'\',
-        \'\'\'        <service
+        '''        <service
+            android:name=".DpiVpnService"''',
+        '''        <service
             android:name=".NexusVpnService"
             android:exported="true"
             android:foregroundServiceType="systemExempted"
@@ -90,7 +90,7 @@ rootProject.name""",
         </service>
 
         <service
-            android:name=".DpiVpnService"\'\'\',
+            android:name=".DpiVpnService"''',
     )
  subscription UI into the pinned Android source."""
 from __future__ import annotations
