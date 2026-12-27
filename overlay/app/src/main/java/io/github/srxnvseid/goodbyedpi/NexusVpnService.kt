@@ -549,7 +549,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     override fun openShellSession(
         user: PlatformUser,
         command: String,
-        environ: List<String>,
+        environ: StringIterator,
         term: String,
         rows: Int,
         cols: Int
