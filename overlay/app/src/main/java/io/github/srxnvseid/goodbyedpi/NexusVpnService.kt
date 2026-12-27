@@ -258,8 +258,12 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
                 "servers",
                 JSONArray().put(
                     JSONObject()
+                        .put("type", "https")
                         .put("tag", "remote-dns")
-                        .put("address", "https://1.1.1.1/dns-query")
+                        .put("server", "1.1.1.1")
+                        .put("server_port", 443)
+                        .put("path", "/dns-query")
+                        .put("tls", JSONObject().put("enabled", true).put("server_name", "cloudflare-dns.com"))
                         .put("detour", "proxy")
                 )
             )
