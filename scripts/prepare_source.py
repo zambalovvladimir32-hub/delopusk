@@ -106,7 +106,7 @@ def tune_lwip_window(path: Path) -> None:
         "TCP_SND_BUF": "#define TCP_SND_BUF                     (64 * TCP_MSS)",
     }
     for macro, replacement in replacements.items():
-        pattern = re.compile(rf"(?m)^#define\\s+{macro}\\s+.*$")
+        pattern = re.compile(rf"(?m)^#define\s+{macro}\s+.*$")
         content, count = pattern.subn(replacement, content)
         if count != 1:
             raise SystemExit(f"{path}: expected one #define {macro}, found {count}")
