@@ -152,7 +152,7 @@ def main() -> None:
                 key.equals("ExcludedApplications", ignoreCase = true)
         }.joinToString("\\n")
 
-        val interfaceHeader = Regex("(?m)^\\s*\\[Interface]\\s*$").find(withoutOldAppRules)
+        val interfaceHeader = Regex("(?m)^[ \\t]*\\[Interface][ \\t]*$").find(withoutOldAppRules)
             ?: throw IllegalArgumentException("В конфигурации отсутствует секция [Interface].")
         val insertAt = interfaceHeader.range.last + 1
         val appRule = "\\nIncludedApplications = ${selected.sorted().joinToString(", ")}\\n"
