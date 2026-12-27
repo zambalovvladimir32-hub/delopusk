@@ -112,7 +112,11 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.0.13004108"
           test -d "$ANDROID_NDK_HOME"
           mkdir -p "$GITHUB_WORKSPACE/upstream/app/libs"
-          make lib_android OUT="$GITHUB_WORKSPACE/upstream/app/libs" TARGET=android/arm64 VERSION="1.15.0-beta.6"
+          go tool sing-ffi build experimental/libbox/ffi.json \
+            --platform android-main \
+            --target android/arm64 \
+            --set "VERSION=1.15.0-beta.6" \
+            --set "OUT=$GITHUB_WORKSPACE/upstream/app/libs"
           test -s "$GITHUB_WORKSPACE/upstream/app/libs/libbox.aar"
 
       - name: Apply base Android resources and WireGuard client
