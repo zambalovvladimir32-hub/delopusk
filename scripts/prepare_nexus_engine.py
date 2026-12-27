@@ -35,30 +35,15 @@ def main() -> None:
     source = parser.parse_args().source.resolve()
     app = source / "app"
 
-    replace_once(
-        source / "settings.gradle.kts",
-        """    repositories {
-        google()
-        mavenCentral()
-    }
-}
-
-rootProject.name""",
-        """    repositories {
-        google()
-        mavenCentral()
-        maven("https://jitpack.io")
-    }
-}
-
-rootProject.name""",
-    )
+    aar = app / "libs/libbox.aar"
+    if not aar.is_file() or aar.stat().st_size < 1024 * 1024:
+        raise SystemExit(f"sing-box AAR is missing or unexpectedly small: {aar}")
 
     replace_once(
         app / "build.gradle.kts",
         '    implementation("com.wireguard.android:tunnel:1.0.20260102")',
-        '    implementation("com.wireguard.android:tunnel:1.0.20260102")\n'
-        '    implementation("com.github.singbox-libbox:libbox-android:1.14.11")',
+        '    implementation("com.wireguard.android:tunnel:1.0.20260102")\\n'
+        '    implementation(files("libs/libbox.aar"))',
     )
 
     manifest = app / "src/main/AndroidManifest.xml"
@@ -192,7 +177,7 @@ rootProject.name""",
     merge_strings(resources / "values/strings.xml", default_strings)
     merge_strings(resources / "values-ru/strings.xml", russian_strings)
 
-    print("KJ6 NEXUS sing-box 1.14.11 integration applied.")
+    print("KJ6 NEXUS sing-box 1.15.0-beta.6 integration applied.")
     print("Default policy: own app plus explicitly selected apps only.")
     print("Existing application ID and signing setup remain unchanged.")
 
