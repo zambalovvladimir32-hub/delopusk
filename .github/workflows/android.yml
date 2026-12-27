@@ -64,7 +64,7 @@ jobs:
           fi
           echo "VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
           echo "RELEASE_TAG=v$VERSION" >> "$GITHUB_ENV"
-          echo "Building KJ6 Native DPI $VERSION"
+          echo "Building KJ6 NEXUS $VERSION"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
