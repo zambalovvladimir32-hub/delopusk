@@ -77,7 +77,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(18))
-            setBackgroundColor(background)
+            setBackgroundColor(this@NexusConnectionsActivity.background)
         }
 
         val header = LinearLayout(this).apply {
@@ -124,7 +124,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
             setTextColor(primary)
             setHintTextColor(secondary)
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             background = rounded(surface, dp(14))
             setPadding(dp(14), 0, dp(14), 0)
         }
