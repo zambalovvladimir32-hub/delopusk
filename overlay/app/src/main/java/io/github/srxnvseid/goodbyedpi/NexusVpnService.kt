@@ -368,6 +368,33 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         check(protect(fd)) { "VpnService.protect() failed for sing-box socket." }
     }
 
+    override fun findConnectionOwner(
+        ipProtocol: Int,
+        sourceAddress: String,
+        sourcePort: Int,
+        destinationAddress: String,
+        destinationPort: Int
+    ): ConnectionOwner {
+        val uid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            connectivity.getConnectionOwnerUid(
+                ipProtocol,
+                InetSocketAddress(sourceAddress, sourcePort),
+                InetSocketAddress(destinationAddress, destinationPort)
+            )
+        } else {
+            Process.myUid()
+        }
+        val resolvedUid = if (uid == Process.INVALID_UID) Process.myUid() else uid
+        val packages = packageManager.getPackagesForUid(resolvedUid)?.toList().orEmpty()
+        return ConnectionOwner(
+            userId = resolvedUid,
+            userName = packages.firstOrNull() ?: packageManager.getNameForUid(resolvedUid).orEmpty(),
+            processPath = "",
+            processPaths = emptyList(),
+            androidPackageNames = packages
+        )
+    }
+
     override fun openTun(options: TunOptions): Int {
         check(prepare(this) == null) { "Android VPN permission is missing." }
         val builder = Builder()
