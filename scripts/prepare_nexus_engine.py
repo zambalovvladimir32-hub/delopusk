@@ -42,7 +42,7 @@ def main() -> None:
     replace_once(
         app / "build.gradle.kts",
         '    implementation("com.wireguard.android:tunnel:1.0.20260102")',
-        '    implementation("com.wireguard.android:tunnel:1.0.20260102")\\n'
+        '    implementation("com.wireguard.android:tunnel:1.0.20260102")\n'
         '    implementation(files("libs/libbox.aar"))',
     )
 
