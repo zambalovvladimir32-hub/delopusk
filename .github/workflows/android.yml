@@ -76,7 +76,7 @@ jobs:
           set -euo pipefail
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
-          EXPECTED_CERT="89:78:32:4C:95:80:BD:CA:62:45:16:22:83:DA:68:5B:F9:D6:C9:1B:34:2E:D2:E7:7F:7F:16:E3:F2:25:A3:D8"
+          EXPECTED_CERT="8978324c9580bdca6245162283da685bf9d6c91b342ed2e77f7f16e3f225a3d8"
           shopt -s nullglob
           apks=(upstream/app/build/outputs/apk/release/*.apk)
           test "${#apks[@]}" -gt 0
@@ -84,7 +84,8 @@ jobs:
             echo "Checking $apk"
             certs="$("$APKSIGNER" verify --verbose --print-certs "$apk")"
             printf '%s\n' "$certs"
-            grep -F "Signer #1 certificate SHA-256 digest: $EXPECTED_CERT" <<< "$certs"
+            actual_cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$certs" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+            test "$actual_cert" = "$EXPECTED_CERT"
             "$AAPT" dump badging "$apk" | grep -F "package: name='ru.kj6.nativedpi'"
           done
 
