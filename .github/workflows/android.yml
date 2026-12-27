@@ -23,6 +23,7 @@ on:
       - "README.md"
       - "CHANGELOG_RU.md"
       - "UPSTREAM_NOTICE.md"
+      - "server/**"
 
 permissions:
   contents: write
@@ -92,6 +93,9 @@ jobs:
 
       - name: Apply KJ6 branding and preserve Android resources
         run: python3 scripts/prepare_source.py --source upstream
+
+      - name: Validate WireGuard server installer
+        run: bash -n server/setup-wireguard.sh
 
       - name: Run tests and build release APK
         working-directory: upstream
