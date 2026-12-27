@@ -11,11 +11,11 @@ from pathlib import Path
 REPLACEMENTS = [
     # Performance tuning for high-latency mobile/Wi-Fi links.
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
-     '    appendLine("  udp: \'udp\'")',
-     '    appendLine("  udp: \'udp\'")\n    appendLine("  pipeline: true")\n    appendLine("misc:")\n    appendLine("  tcp-buffer-size: 524224")\n    appendLine("  udp-recv-buffer-size: 1048576")\n    appendLine("  udp-copy-buffer-nums: 16")'),
+     '    appendLine("  udp: \\'udp\\'")',
+     '    appendLine("  udp: \\'udp\\'")\\n    appendLine("misc:")\\n    appendLine("  task-stack-size: 86016")\\n    appendLine("  tcp-buffer-size: 65536")\\n    appendLine("  udp-recv-buffer-size: 524288")\\n    appendLine("  udp-copy-buffer-nums: 10")'),
     ("app/src/main/cpp/engine/relay.c",
      "#define RELAY_BUF_SIZE       32768",
-     "#define RELAY_BUF_SIZE       131072"),
+     "#define RELAY_BUF_SIZE       32768"),
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
      '            Log.i(TAG, "engineRun exited with $rc")',
      '            Log.i(TAG, "engineRun exited with $rc")\n            DiagLog.add("DPI engine exited with code $rc")'),
@@ -101,9 +101,9 @@ def tune_lwip_window(path: Path) -> None:
     """Raise lwIP TCP windows so high-RTT links are not capped by a small BDP."""
     content = path.read_text(encoding="utf-8")
     replacements = {
-        "TCP_WND": "#define TCP_WND                         (256 * TCP_MSS)",
-        "TCP_RCV_SCALE": "#define TCP_RCV_SCALE                   7",
-        "TCP_SND_BUF": "#define TCP_SND_BUF                     (64 * TCP_MSS)",
+        "TCP_WND": "#define TCP_WND                         (16 * TCP_MSS)",
+        "TCP_RCV_SCALE": "#define TCP_RCV_SCALE                   3",
+        "TCP_SND_BUF": "#define TCP_SND_BUF                     (32 * TCP_MSS)",
     }
     for macro, replacement in replacements.items():
         pattern = re.compile(rf"(?m)^#define\s+{macro}\s+.*$")
