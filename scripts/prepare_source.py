@@ -10,6 +10,107 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPLACEMENTS = [
+    ("app/build.gradle.kts",
+     "    implementation(libs.androidx.preference.ktx)",
+     "    implementation(libs.androidx.preference.ktx)\n    implementation(\"com.wireguard.android:tunnel:1.0.20260102\")"),
+    ("app/src/main/AndroidManifest.xml",
+     """        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />""",
+     """        <activity
+            android:name=".SettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".WireGuardActivity"
+            android:exported="false" />"""),
+    ("app/src/main/res/layout/activity_main.xml",
+     """            <!-- Quiet shortcuts -->""",
+     """            <com.google.android.material.button.MaterialButton
+                android:id="@+id/wireguardButton"
+                style="@style/Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/wireguard_open" />
+
+            <!-- Quiet shortcuts -->"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/MainActivity.kt",
+     """    private val stateListener: (VpnState) -> Unit = { state ->
+        runOnUiThread { onServiceState(state) }
+    }""",
+     """    private val stateListener: (VpnState) -> Unit = { state ->
+        runOnUiThread { onServiceState(state) }
+    }
+
+    private val wireGuardStateListener: (WireGuardState) -> Unit = {
+        runOnUiThread { render() }
+    }"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/MainActivity.kt",
+     """        findViewById<View>(R.id.settingsButton).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }""",
+     """        findViewById<View>(R.id.settingsButton).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
+        findViewById<View>(R.id.wireguardButton).setOnClickListener {
+            startActivity(Intent(this, WireGuardActivity::class.java))
+        }"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/MainActivity.kt",
+     """        DpiVpnService.addStateChangeListener(stateListener)
+        UpdatePrefs(this).registerListener(updateListener)""",
+     """        DpiVpnService.addStateChangeListener(stateListener)
+        WireGuardManager.addStateListener(wireGuardStateListener)
+        UpdatePrefs(this).registerListener(updateListener)"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/MainActivity.kt",
+     """        DpiVpnService.removeStateChangeListener(stateListener)
+        UpdatePrefs(this).unregisterListener(updateListener)""",
+     """        DpiVpnService.removeStateChangeListener(stateListener)
+        WireGuardManager.removeStateListener(wireGuardStateListener)
+        UpdatePrefs(this).unregisterListener(updateListener)"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/MainActivity.kt",
+     """    private fun onToggleClick() {
+        val state = displayState(DpiVpnService.currentState, pendingStart)""",
+     """    private fun currentUiState(): VpnState = when (WireGuardManager.state) {
+        WireGuardState.ON -> VpnState.ON
+        WireGuardState.CONNECTING, WireGuardState.DISCONNECTING -> VpnState.STARTING
+        WireGuardState.OFF -> displayState(DpiVpnService.currentState, pendingStart)
+    }
+
+    private fun onToggleClick() {
+        when (WireGuardManager.state) {
+            WireGuardState.ON -> {
+                clearPending(renderNow = false)
+                WireGuardManager.disconnect { _, _ -> runOnUiThread { render() } }
+                return
+            }
+            WireGuardState.CONNECTING, WireGuardState.DISCONNECTING -> return
+            WireGuardState.OFF -> Unit
+        }
+        val state = currentUiState()"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/MainActivity.kt",
+     """    private fun render(animate: Boolean = true) {
+        val state = displayState(DpiVpnService.currentState, pendingStart)""",
+     """    private fun render(animate: Boolean = true) {
+        val state = currentUiState()"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/MainActivity.kt",
+     """                statusText.text = getString(R.string.status_on)""",
+     """                statusText.text = if (WireGuardManager.state == WireGuardState.ON) {
+                    getString(R.string.wireguard_connected)
+                } else {
+                    getString(R.string.status_on)
+                }"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/MainActivity.kt",
+     """        val state = displayState(DpiVpnService.currentState, pendingStart)
+        val offline = state == VpnState.ON && DpiVpnService.isOffline""",
+     """        val state = currentUiState()
+        val offline = state == VpnState.ON &&
+            WireGuardManager.state != WireGuardState.ON && DpiVpnService.isOffline"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/MainActivity.kt",
+     """            VpnState.ON -> if (offline) getString(R.string.subtitle_offline) else {""",
+     """            VpnState.ON -> if (WireGuardManager.state == WireGuardState.ON) {
+                getString(R.string.wireguard_connected_detail)
+            } else if (offline) getString(R.string.subtitle_offline) else {"""),
     ("app/src/test/java/io/github/srxnvseid/goodbyedpi/ProtectionTest.kt",
      """    @Test
     fun auto_reuses_what_it_remembers_until_it_gets_worse_or_old() {
@@ -164,11 +265,45 @@ DEFAULT_STRINGS = {
     "link_github_label": "github.com/zambalovladimir32-hub",
     "link_linkedin_label": "KJ6 Native DPI",
     "link_repo_label": "Исходный код KJ6 Native DPI",
-    "share_text": "KJ6 Native DPI — локальный обход DPI на Android без ROOT и удалённого VPN-сервера. %1$s",
+    "share_text": "KJ6 Native DPI — локальный обход DPI и WireGuard VPN-клиент для Android. %1$s",
+    "wireguard_open": "WireGuard VPN",
+    "wireguard_title": "WireGuard VPN",
+    "wireguard_help": "Route all internet traffic through your own WireGuard server. Import a full-tunnel .conf file to connect.",
+    "wireguard_import": "Import WireGuard configuration",
+    "wireguard_connect": "Connect VPN",
+    "wireguard_disconnect": "Disconnect VPN",
+    "wireguard_connecting": "Connecting…",
+    "wireguard_disconnecting": "Disconnecting…",
+    "wireguard_connected": "VPN connected",
+    "wireguard_disconnected": "VPN disconnected",
+    "wireguard_connected_detail": "WireGuard VPN · remote server",
+    "wireguard_no_config": "No configuration imported",
+    "wireguard_config_format": "Configuration: %1$s",
+    "wireguard_imported": "WireGuard configuration imported",
+    "wireguard_invalid_config": "Invalid WireGuard configuration file",
+    "wireguard_permission_required": "VPN permission is required to connect",
+    "wireguard_note": "The configuration contains a private key. It is stored only in the app's private storage and excluded from Android backup.",
 }
 
 RUSSIAN_STRINGS = {
-    "share_text": "KJ6 Native DPI — локальный обход DPI на Android без ROOT и удалённого VPN-сервера. %1$s",
+    "share_text": "KJ6 Native DPI — локальный обход DPI и WireGuard VPN-клиент для Android. %1$s",
+    "wireguard_open": "WireGuard VPN",
+    "wireguard_title": "Полноценный WireGuard VPN",
+    "wireguard_help": "Весь интернет-трафик пойдёт через твой удалённый VPN-сервер. Импортируй full-tunnel файл .conf для подключения.",
+    "wireguard_import": "Импортировать конфигурацию .conf",
+    "wireguard_connect": "Подключить VPN",
+    "wireguard_disconnect": "Отключить VPN",
+    "wireguard_connecting": "Подключение…",
+    "wireguard_disconnecting": "Отключение…",
+    "wireguard_connected": "VPN подключён",
+    "wireguard_disconnected": "VPN отключён",
+    "wireguard_connected_detail": "WireGuard VPN · удалённый сервер",
+    "wireguard_no_config": "Конфигурация не импортирована",
+    "wireguard_config_format": "Конфигурация: %1$s",
+    "wireguard_imported": "Конфигурация WireGuard импортирована",
+    "wireguard_invalid_config": "Некорректный файл WireGuard",
+    "wireguard_permission_required": "Для подключения нужно разрешение Android на VPN",
+    "wireguard_note": "В конфигурации находится приватный ключ. Он хранится только в закрытой папке приложения и не попадает в резервную копию Android.",
     "pref_developer": "Проект",
     "pref_linkedin": "Страница проекта",
     "link_linkedin_label": "KJ6 Native DPI",
