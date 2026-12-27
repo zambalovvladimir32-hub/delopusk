@@ -9,13 +9,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPLACEMENTS = [
-    # Performance tuning for high-latency mobile/Wi-Fi links.
+    # Keep tunnel buffers at supported defaults; task stack must cover the TCP buffer.
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
      '    appendLine("  udp: \\'udp\\'")',
      '    appendLine("  udp: \\'udp\\'")\\n    appendLine("misc:")\\n    appendLine("  task-stack-size: 86016")\\n    appendLine("  tcp-buffer-size: 65536")\\n    appendLine("  udp-recv-buffer-size: 524288")\\n    appendLine("  udp-copy-buffer-nums: 10")'),
-    ("app/src/main/cpp/engine/relay.c",
-     "#define RELAY_BUF_SIZE       32768",
-     "#define RELAY_BUF_SIZE       32768"),
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
      '            Log.i(TAG, "engineRun exited with $rc")',
      '            Log.i(TAG, "engineRun exited with $rc")\n            DiagLog.add("DPI engine exited with code $rc")'),
