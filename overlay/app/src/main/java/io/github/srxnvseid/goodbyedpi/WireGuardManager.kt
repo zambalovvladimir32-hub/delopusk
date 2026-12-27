@@ -125,9 +125,37 @@ object WireGuardManager {
         check(file.isFile && file.length() in 1L..MAX_CONFIG_BYTES.toLong()) {
             "Сначала импортируй конфигурацию WireGuard (.conf)."
         }
-        return validateConfig(file.readBytes())
-    }
 
+        val prefs = context.getSharedPreferences("nexus_routing", Context.MODE_PRIVATE)
+        val mode = prefs.getString("mode", "INCLUDE") ?: "INCLUDE"
+        val selected = prefs.getStringSet("included_packages", emptySet()).orEmpty()
+            .filterTo(mutableSetOf()) { app ->
+                runCatching { context.packageManager.getApplicationInfo(app, 0) }.isSuccess
+            }
+        val applicationRule = when (mode) {
+            "INCLUDE" -> "IncludedApplications = \${(selected + context.packageName).sorted().joinToString(", ")}"
+            "EXCLUDE" -> selected.minus(context.packageName).takeIf { it.isNotEmpty() }
+                ?.let { "ExcludedApplications = \${it.sorted().joinToString(", ")}" }
+            else -> null
+        }
+
+        val source = file.readBytes().toString(Charsets.UTF_8)
+        val clean = source.lineSequence().filterNot { line ->
+            val key = line.substringBefore("#").substringBefore("=").trim()
+            key.equals("IncludedApplications", ignoreCase = true) ||
+                key.equals("ExcludedApplications", ignoreCase = true)
+        }.joinToString("\\n")
+
+        if (applicationRule == null) {
+            return validateConfig(clean.toByteArray(Charsets.UTF_8))
+        }
+
+        val interfaceHeader = Regex("(?m)^[ \\\\t]*\\\\[Interface][ \\\\t]*$").find(clean)
+            ?: throw IllegalArgumentException("В конфигурации отсутствует секция [Interface].")
+        val insertAt = interfaceHeader.range.last + 1
+        val routed = clean.substring(0, insertAt) + "\\n" + applicationRule + clean.substring(insertAt)
+        return validateConfig(routed.toByteArray(Charsets.UTF_8))
+    }
     /**
      * Start remote WireGuard. Stop the old local DPI VPN first because Android
      * only permits one active VPN interface at a time.
