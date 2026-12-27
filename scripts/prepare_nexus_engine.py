@@ -252,8 +252,8 @@ def main() -> None:
 
     replace_once(
         app / "build.gradle.kts",
-        '            include("arm64-v8a", "armeabi-v7a", "x86_64")\\n            isUniversalApk = true',
-        '            include("arm64-v8a")\\n            isUniversalApk = false',
+        '            include("arm64-v8a", "armeabi-v7a", "x86_64")\n            isUniversalApk = true',
+        '            include("arm64-v8a")\n            isUniversalApk = false',
     )
 
     manifest = app / "src/main/AndroidManifest.xml"
