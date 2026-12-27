@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply VANTA VPN branding, app-only routing UI, and WireGuard app allow-list."""
+"""Apply KJ6 NEXUS branding, app-only routing UI, and WireGuard app allow-list."""
 from __future__ import annotations
 
 import argparse
@@ -31,18 +31,18 @@ def merge_strings(path: Path, values: dict[str, str]) -> None:
 
 def set_colors(path: Path) -> None:
     palette = {
-        "surface_base": "#07130D",
-        "surface_1": "#0D1E14",
-        "surface_2": "#14291B",
-        "border_subtle": "#1C3827",
-        "border_active": "#315B3C",
-        "text_primary": "#F1F7EF",
-        "text_secondary": "#B1C1B4",
-        "text_muted": "#819587",
-        "accent": "#B7F56B",
-        "accent_surface": "#172B19",
-        "accent_border": "#547E35",
-        "accent_on": "#10200F",
+        "surface_base": "#090711",
+        "surface_1": "#12101D",
+        "surface_2": "#1B1730",
+        "border_subtle": "#2B2440",
+        "border_active": "#6247A5",
+        "text_primary": "#F5F1FF",
+        "text_secondary": "#B7ADC9",
+        "text_muted": "#807692",
+        "accent": "#B77BFF",
+        "accent_surface": "#241638",
+        "accent_border": "#8155C8",
+        "accent_on": "#160D24",
         "warning": "#FBBF24",
         "warning_surface": "#2A2412",
         "warning_border": "#67511F",
@@ -136,10 +136,10 @@ def main() -> None:
             "Сначала импортируй конфигурацию WireGuard (.conf)."
         }
 
-        // Default route policy: only VANTA itself is included. The user can
+        // Default route policy: only KJ6 NEXUS itself is included. The user can
         // explicitly add apps in AppRoutingActivity. Every other app stays
         // outside the Android VPN interface and uses its normal connection.
-        val selected = context.getSharedPreferences("vanta_routing", Context.MODE_PRIVATE)
+        val selected = context.getSharedPreferences("nexus_routing", Context.MODE_PRIVATE)
             .getStringSet("included_packages", emptySet())
             .orEmpty()
             .toMutableSet()
@@ -173,21 +173,21 @@ def main() -> None:
     )
 
     values = {
-        "app_name": "VANTA VPN",
-        "footer_format": "VANTA VPN · v%1$s",
-        "pref_developer": "VANTA VPN",
+        "app_name": "KJ6 NEXUS",
+        "footer_format": "KJ6 NEXUS · v%1$s",
+        "pref_developer": "KJ6 NEXUS",
         "pref_linkedin": "Сайт проекта",
-        "link_linkedin_label": "VANTA VPN",
-        "link_repo_label": "Исходный код VANTA VPN",
-        "share_text": "VANTA VPN — VPN-клиент и защита соединения для Android. %1$s",
+        "link_linkedin_label": "KJ6 NEXUS",
+        "link_repo_label": "Исходный код KJ6 NEXUS",
+        "share_text": "KJ6 NEXUS — VPN-клиент и защита соединения для Android. %1$s",
         "wireguard_open": "Добавить сервер WireGuard",
         "wireguard_title": "Сервер WireGuard",
-        "wireguard_help": "Импортируй файл .conf своего сервера. По умолчанию через VPN будет идти только VANTA VPN; другие приложения можно выбрать отдельно.",
+        "wireguard_help": "Импортируй файл .conf своего сервера. По умолчанию через VPN будет идти только KJ6 NEXUS; другие приложения можно выбрать отдельно.",
         "app_routing_open": "Приложения через VPN",
         "app_routing_title": "Маршрутизация приложений",
-        "app_routing_description": "Через туннель идут только VANTA VPN и приложения, которые ты отметишь. Остальные подключаются напрямую.",
-        "app_routing_always_included": "VANTA VPN — всегда включён",
-        "app_routing_empty": "Пока выбрано только VANTA VPN. Отметь приложения, которым нужен защищённый туннель.",
+        "app_routing_description": "Через туннель идут только KJ6 NEXUS и приложения, которые ты отметишь. Остальные подключаются напрямую.",
+        "app_routing_always_included": "KJ6 NEXUS — всегда включён",
+        "app_routing_empty": "Пока выбрано только KJ6 NEXUS. Отметь приложения, которым нужен защищённый туннель.",
         "app_routing_done": "Готово",
         "app_routing_count": "Выбрано приложений: %1$d",
         "app_routing_search": "Список приложений",
@@ -200,8 +200,8 @@ def main() -> None:
     merge_strings(source / "app/src/main/res/values-ru/strings.xml", russian)
     set_colors(source / "app/src/main/res/values/colors.xml")
 
-    print("VANTA VPN branding applied.")
-    print("WireGuard app routing defaults to VANTA only; selected apps can be added.")
+    print("KJ6 NEXUS branding applied.")
+    print("WireGuard app routing defaults to KJ6 NEXUS only; selected apps can be added.")
     print("Existing application ID and signing identity are unchanged.")
 
 
