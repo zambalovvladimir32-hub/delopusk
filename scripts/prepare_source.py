@@ -53,6 +53,36 @@ REPLACEMENTS = [
                 val reason = if (it.reason == 10) "user-requested stop (10)" else it.reason.toString()
                 fmt.format(Date(it.timestamp)) + " reason " + reason + ", status " + it.status
             }"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/AutoMode.kt",
+     '"www.youtube.com", "discord.com", "www.instagram.com", "x.com", "www.facebook.com",\n        "www.tiktok.com", "www.google.com", "www.wikipedia.org"',
+     '"www.youtube.com", "youtubei.googleapis.com", "i.ytimg.com", "googlevideo.com", "youtube.googleapis.com",\n        "yt3.ggpht.com", "discord.com", "www.instagram.com", "www.tiktok.com", "www.google.com"'),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/AutoMode.kt",
+     '"cell:" + context.getSystemService(TelephonyManager::class.java)?.networkOperator.orEmpty()',
+     '"cell:v2:" + context.getSystemService(TelephonyManager::class.java)?.networkOperator.orEmpty()'),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/AutoMode.kt",
+     '"lan:" + shortHash("$gateway|$dns|${lp.domains}")',
+     '"lan:v2:" + shortHash("$gateway|$dns|${lp.domains}")'),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
+     """        fun score(p: BypassProfile): Int? {
+            if (stale()) return null
+            val n = inParallel(hosts) { h ->
+                (1..2).any { !stale() && NetworkHealth.opens(LaptopConfig.SOCKS_PORT, h, sites[h].orEmpty(), trial = p) }
+            }.count { it }
+            if (stale()) return null
+            DiagLog.add("test ${p.mode}${if (p.fakeOn) "" else " without decoy"}: $n of ${hosts.size} sites")
+            return n
+        }""",
+     """        fun score(p: BypassProfile): Int? {
+            if (stale()) return null
+            val results = inParallel(hosts) { h ->
+                h to (1..2).any { !stale() && NetworkHealth.opens(LaptopConfig.SOCKS_PORT, h, sites[h].orEmpty(), trial = p) }
+            }
+            if (stale()) return null
+            val n = results.count { it.second }
+            val failed = results.filterNot { it.second }.joinToString(", ") { it.first }.ifEmpty { "none" }
+            DiagLog.add("test ${p.mode}${if (p.fakeOn) "" else " without decoy"}: $n of ${hosts.size} sites; not passed: $failed")
+            return n
+        }"""),
     ("app/build.gradle.kts",
      'applicationId = "io.github.srxnvseid.goodbyedpi"',
      'applicationId = "ru.kj6.nativedpi"'),
