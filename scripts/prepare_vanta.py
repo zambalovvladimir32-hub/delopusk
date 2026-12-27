@@ -143,6 +143,16 @@ def main() -> None:
             .getStringSet("included_packages", emptySet())
             .orEmpty()
             .toMutableSet()
+        val installedPackages = selected.filterTo(mutableSetOf()) { packageName ->
+            try {
+                context.packageManager.getApplicationInfo(packageName, 0)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+        selected.clear()
+        selected.addAll(installedPackages)
         selected.add(context.packageName)
 
         val source = file.readBytes().toString(Charsets.UTF_8)
