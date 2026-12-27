@@ -233,12 +233,12 @@ class NexusConnectionsActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f)
                 setOnClickListener { action() }
             }
-        nav.addView(item("⌂\\nГлавная", false) {
+        nav.addView(item("⌂\nГлавная", false) {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
         })
-        nav.addView(item("▤\\nСерверы", true) { })
-        nav.addView(item("⚙\\nНастройки", false) {
+        nav.addView(item("▤\nСерверы", true) { })
+        nav.addView(item("⚙\nНастройки", false) {
             startActivity(Intent(this, SettingsActivity::class.java))
             finish()
         })
