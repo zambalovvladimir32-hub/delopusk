@@ -104,7 +104,7 @@ jobs:
             "ndk;28.0.13004108" \
             "cmake;3.22.1"
 
-      - name: Build multi-ABI sing-box libbox for Android
+      - name: Build ARM64 sing-box libbox for TECNO KJ6
         working-directory: sing-box-core
         shell: bash
         run: |
@@ -112,7 +112,7 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.0.13004108"
           test -d "$ANDROID_NDK_HOME"
           mkdir -p "$GITHUB_WORKSPACE/upstream/app/libs"
-          make lib_android OUT="$GITHUB_WORKSPACE/upstream/app/libs" VERSION="1.15.0-beta.6"
+          make lib_android OUT="$GITHUB_WORKSPACE/upstream/app/libs" TARGET=android/arm64 VERSION="1.15.0-beta.6"
           test -s "$GITHUB_WORKSPACE/upstream/app/libs/libbox.aar"
 
       - name: Apply base Android resources and WireGuard client
@@ -164,7 +164,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-assets
-          for abi in universal arm64-v8a armeabi-v7a x86_64; do
+          for abi in arm64-v8a; do
             src="upstream/app/build/outputs/apk/release/app-${abi}-release.apk"
             if [ ! -f "$src" ]; then
               echo "Missing expected APK: $src" >&2
@@ -196,6 +196,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kj6-nexus-apk-v${{ env.VERSION_NAME }}
-          path: upstream/app/build/outputs/apk/release/*.apk
+          path: upstream/app/build/outputs/apk/release/app-arm64-v8a-release.apk
           if-no-files-found: error
           retention-days: 30
