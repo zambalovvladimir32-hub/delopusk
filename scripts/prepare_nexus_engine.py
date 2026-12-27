@@ -326,7 +326,7 @@ def main() -> None:
         }
         findViewById<View>(R.id.nexusSelectedServer).setOnClickListener {
             startActivity(Intent(this, NexusConnectionsActivity::class.java))
-        }        findViewById<View>(R.id.nexusProviderCard).setOnClickListener {
+        }\n        findViewById<View>(R.id.nexusProviderCard).setOnClickListener {
             startActivity(Intent(this, NexusConnectionsActivity::class.java))
         }
         findViewById<View>(R.id.nexusNavHome).setOnClickListener { }
