@@ -11,15 +11,22 @@ from pathlib import Path
 
 REPLACEMENTS = [
     # Keep tunnel buffers at supported defaults; task stack must cover the TCP buffer.
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/AutoMode.kt",
+     """        if (remembered != null && firstScore > 0 && firstScore >= remembered.score &&
+            nowMs - remembered.atMs in 0 until SEARCH_AGAIN_MS
+        )""",
+     """        if (remembered != null && firstScore >= total &&
+            nowMs - remembered.atMs in 0 until SEARCH_AGAIN_MS
+        )"""),
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
      '    appendLine("  udp: \'udp\'")',
      '    appendLine("  udp: \'udp\'")\n    appendLine("misc:")\n    appendLine("  task-stack-size: 86016")\n    appendLine("  tcp-buffer-size: 65536")\n    appendLine("  udp-recv-buffer-size: 524288")\n    appendLine("  udp-copy-buffer-nums: 10")'),
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
      '            Log.i(TAG, "engineRun exited with $rc")',
-     '            Log.i(TAG, "engineRun exited with $rc")\n            DiagLog.add("DPI engine exited with code $rc")'),
+     '            Log.i(TAG, "engineRun exited with $rc")\n            DiagLog.add("DPI engine exited with code $rc; running=${running.get()}, stopping=${stopping.get()}")'),
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
      '                Log.i(TAG, "tunnelRun exited with $rc")',
-     '                Log.i(TAG, "tunnelRun exited with $rc")\n                DiagLog.add("TUN-to-SOCKS bridge exited with code $rc")'),
+     '                Log.i(TAG, "tunnelRun exited with $rc")\n                DiagLog.add("TUN-to-SOCKS bridge exited with code $rc; running=${running.get()}, stopping=${stopping.get()}")'),
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
      """        tThread.start()
 
@@ -59,10 +66,10 @@ REPLACEMENTS = [
      '"www.youtube.com", "youtubei.googleapis.com", "i.ytimg.com", "googlevideo.com", "youtube.googleapis.com",\n        "yt3.ggpht.com", "discord.com", "www.instagram.com", "www.tiktok.com", "www.google.com"'),
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/AutoMode.kt",
      '"cell:" + context.getSystemService(TelephonyManager::class.java)?.networkOperator.orEmpty()',
-     '"cell:v2:" + context.getSystemService(TelephonyManager::class.java)?.networkOperator.orEmpty()'),
+     '"cell:v3:" + context.getSystemService(TelephonyManager::class.java)?.networkOperator.orEmpty()'),
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/AutoMode.kt",
      '"lan:" + shortHash("$gateway|$dns|${lp.domains}")',
-     '"lan:v2:" + shortHash("$gateway|$dns|${lp.domains}")'),
+     '"lan:v3:" + shortHash("$gateway|$dns|${lp.domains}")'),
     ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
      """        fun score(p: BypassProfile): Int? {
             if (stale()) return null
@@ -96,6 +103,24 @@ REPLACEMENTS = [
     ("app/src/test/java/io/github/srxnvseid/goodbyedpi/ReleaseSelectionTest.kt",
      '"https://github.com/srxnvseid/goodbyedpi-android/releases/download/v0.4.0/GoodbyeDPI-v0.4.0-arm64-v8a.apk"',
      '"${io.github.srxnvseid.goodbyedpi.update.GitHubReleasesClient.RELEASES_PAGE}/download/v0.4.0/GoodbyeDPI-v0.4.0-arm64-v8a.apk"'),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
+     """            ServiceAction.STOP -> {
+                stopping.set(true)""",
+     """            ServiceAction.STOP -> {
+                DiagLog.add("VPN service received explicit stop action")
+                stopping.set(true)"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
+     """    override fun onRevoke() {
+        stopping.set(true)""",
+     """    override fun onRevoke() {
+        DiagLog.add("Android revoked the local VPN interface")
+        stopping.set(true)"""),
+    ("app/src/main/java/io/github/srxnvseid/goodbyedpi/DpiVpnService.kt",
+     """    override fun onDestroy() {
+        stopping.set(true)""",
+     """    override fun onDestroy() {
+        DiagLog.add("VPN service onDestroy")
+        stopping.set(true)"""),
 ]
 
 DEFAULT_STRINGS = {
