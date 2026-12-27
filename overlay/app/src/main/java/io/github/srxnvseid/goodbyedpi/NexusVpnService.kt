@@ -218,8 +218,11 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
 
     private fun overrideOptions(): OverrideOptions {
         val prefs = getSharedPreferences("nexus_routing", Context.MODE_PRIVATE)
-        val mode = prefs.getString("mode", "ALL") ?: "ALL"
+        val mode = prefs.getString("mode", "INCLUDE") ?: "INCLUDE"
         val selected = prefs.getStringSet("included_packages", emptySet()).orEmpty()
+            .filter { app ->
+                runCatching { packageManager.getApplicationInfo(app, 0) }.isSuccess
+            }.toSet()
         val includePackages: List<String>
         val excludePackages: List<String>
         when (mode) {
