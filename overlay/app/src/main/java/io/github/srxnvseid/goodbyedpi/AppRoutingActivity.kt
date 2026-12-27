@@ -30,7 +30,7 @@ class AppRoutingActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         selectedPackages.addAll(prefs.getStringSet("included_packages", emptySet()).orEmpty())
 
-        val background = Color.rgb(9, 7, 17)
+        val backgroundColor = Color.rgb(9, 7, 17)
         val surface = Color.rgb(18, 16, 29)
         val accent = Color.rgb(183, 123, 255)
         val primary = Color.rgb(245, 241, 255)
@@ -39,7 +39,7 @@ class AppRoutingActivity : AppCompatActivity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(14), dp(20), dp(16))
-            setBackgroundColor(background)
+            setBackgroundColor(backgroundColor)
         }
 
         val header = LinearLayout(this).apply {
