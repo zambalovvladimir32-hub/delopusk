@@ -282,7 +282,7 @@ DEFAULT_STRINGS = {
     "wireguard_imported": "WireGuard configuration imported",
     "wireguard_invalid_config": "Invalid WireGuard configuration file",
     "wireguard_permission_required": "VPN permission is required to connect",
-    "wireguard_note": "The configuration contains a private key. It is stored only in the app's private storage and excluded from Android backup.",
+    "wireguard_note": "The private key stays in app-private storage and is excluded from Android backup.",
 }
 
 RUSSIAN_STRINGS = {
