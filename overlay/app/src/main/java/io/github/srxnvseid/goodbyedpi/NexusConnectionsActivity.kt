@@ -34,11 +34,11 @@ class NexusConnectionsActivity : AppCompatActivity() {
     private var favoritesOnly = false
     private var pendingProfileId: String? = null
 
-    private val primary = Color.rgb(245, 241, 255)
-    private val secondary = Color.rgb(183, 173, 201)
-    private val accent = Color.rgb(183, 123, 255)
-    private val surface = Color.rgb(27, 23, 48)
-    private val background = Color.rgb(9, 7, 17)
+    private val primary = Color.rgb(241, 247, 239)
+    private val secondary = Color.rgb(177, 193, 180)
+    private val accent = Color.rgb(183, 245, 107)
+    private val surface = Color.rgb(13, 30, 20)
+    private val background = Color.rgb(7, 19, 13)
 
     private val vpnConsent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val id = pendingProfileId
@@ -173,7 +173,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
         GradientDrawable().apply {
             cornerRadius = radius.toFloat()
             setColor(color)
-            setStroke(dp(1), Color.rgb(58, 45, 81))
+            setStroke(dp(1), Color.rgb(28, 56, 39))
         }
 
     private fun actionButton(label: String, action: () -> Unit): Button =
