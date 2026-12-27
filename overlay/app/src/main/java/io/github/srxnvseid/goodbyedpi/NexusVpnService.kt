@@ -6,7 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.content.pm.PackageManager.NameNotFoundException
 import android.net.ConnectivityManager
 import android.net.IpPrefix
 import android.net.Network
@@ -21,29 +21,33 @@ import android.system.OsConstants
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import io.nekohasekai.libbox.AutoRedirectHandlerRef
+import io.nekohasekai.libbox.AutoRedirectSession
 import io.nekohasekai.libbox.BridgeOptions
 import io.nekohasekai.libbox.BridgeSession
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
 import io.nekohasekai.libbox.ConnectionOwner
-import io.nekohasekai.libbox.InterfaceUpdateListener
+import io.nekohasekai.libbox.DNSModeDisabled
+import io.nekohasekai.libbox.InterfaceTypeCellular
+import io.nekohasekai.libbox.InterfaceTypeEthernet
+import io.nekohasekai.libbox.InterfaceTypeOther
+import io.nekohasekai.libbox.InterfaceTypeWIFI
+import io.nekohasekai.libbox.InterfaceUpdateListenerRef
 import io.nekohasekai.libbox.LocalDNSTransport
-import io.nekohasekai.libbox.Libbox
-import io.nekohasekai.libbox.NeighborUpdateListener
+import io.nekohasekai.libbox.NeighborUpdateListenerRef
 import io.nekohasekai.libbox.NetworkInterface as LibboxNetworkInterface
-import io.nekohasekai.libbox.NetworkInterfaceIterator
 import io.nekohasekai.libbox.Notification as LibboxNotification
 import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.PlatformInterface
 import io.nekohasekai.libbox.PlatformUser
-import io.nekohasekai.libbox.RoutePrefix
-import io.nekohasekai.libbox.RoutePrefixIterator
 import io.nekohasekai.libbox.ShellSession
-import io.nekohasekai.libbox.SetupOptions
-import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.SystemProxyStatus
 import io.nekohasekai.libbox.TunOptions
 import io.nekohasekai.libbox.WIFIState
+import io.nekohasekai.libbox.newCommandServer
+import io.nekohasekai.libbox.setup
+import io.nekohasekai.libbox.SetupOptions
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -51,7 +55,7 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InterfaceAddress
 import java.net.InetSocketAddress
-import java.net.NetworkInterface
+import java.net.NetworkInterface as JavaNetworkInterface
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -71,6 +75,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             private set
         @Volatile var activeProfileName: String = ""
             private set
+        @Volatile private var setupCompleted = false
 
         fun stop(context: Context) {
             runCatching {
@@ -80,31 +85,28 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     private val executor = Executors.newSingleThreadExecutor { task ->
-        Thread(task, "nexus-libbox")
+        Thread(task, "nexus-singbox")
     }
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private var commandServer: CommandServer? = null
     private var tunnelDescriptor: ParcelFileDescriptor? = null
-    private var interfaceCallback: ConnectivityManager.NetworkCallback? = null
-    private var interfaceListener: InterfaceUpdateListener? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var interfaceListener: InterfaceUpdateListenerRef? = null
     private var currentConfig: String? = null
-    private var includedPackages: List<String> = emptyList()
     private var proxyAvailable = false
     private var proxyEnabled = false
 
-    override fun onBind(intent: Intent): IBinder? {
-        return super.onBind(intent)
-    }
+    override fun onBind(intent: Intent): IBinder? = super.onBind(intent)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> executor.execute { stopRuntime(stopService = true) }
+            ACTION_STOP -> executor.execute { stopRuntime(true) }
             ACTION_START -> {
                 val profileId = intent.getStringExtra(EXTRA_PROFILE_ID).orEmpty()
                 if (profileId.isNotBlank() && !isStarting && !isRunning) {
                     createNotificationChannel()
-                    startForeground(NOTIFICATION_ID, notification("Подключение к серверу"))
                     isStarting = true
+                    startForeground(NOTIFICATION_ID, notification("Подключение к серверу"))
                     executor.execute { startRuntime(profileId) }
                 }
             }
@@ -113,52 +115,44 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     override fun onDestroy() {
-        executor.execute { stopRuntime(stopService = false) }
+        runCatching { stopRuntime(false) }
         executor.shutdown()
         super.onDestroy()
     }
 
     override fun onRevoke() {
-        executor.execute { stopRuntime(stopService = true) }
+        executor.execute { stopRuntime(true) }
     }
 
     private fun startRuntime(profileId: String) {
+        var server: CommandServer? = null
         try {
             stopOtherVpnServices()
             val profile = NexusProfilesStore.get(this, profileId)
                 ?: throw IllegalArgumentException("Профиль сервера не найден.")
             activeProfileName = profile.name
-            val prefs = getSharedPreferences("nexus_routing", Context.MODE_PRIVATE)
-            includedPackages = prefs.getStringSet("included_packages", emptySet())
-                .orEmpty()
-                .filter { packageName ->
-                    runCatching { packageManager.getApplicationInfo(packageName, 0) }.isSuccess
-                }
-                .toMutableSet()
-                .apply { add(packageName) }
-                .toList()
-
             ensureLibboxSetup()
-            val server = checkNotNull(Libbox.newCommandServer(this, this)) { "Не удалось создать sing-box runtime." }
+            server = checkNotNull(newCommandServer(this, this)) {
+                "Не удалось создать sing-box runtime."
+            }
             server.start()
             commandServer = server
             val config = makeConfig(profile)
             currentConfig = config
-            server.startOrReloadService(
-                config,
-                newOverrideOptions()
-            )
+            server.startOrReloadService(config, overrideOptions())
             isRunning = true
             isStarting = false
             getSystemService(NotificationManager::class.java)
                 .notify(NOTIFICATION_ID, notification("Подключено · ${profile.name}"))
-            Log.i(TAG, "sing-box started: ${profile.protocol} ${profile.server}:${profile.port}; routed apps=${includedPackages.size}")
+            Log.i(TAG, "Connected: ${profile.protocol} ${profile.server}:${profile.port}")
         } catch (error: Throwable) {
             Log.e(TAG, "sing-box start failed", error)
-            isStarting = false
+            runCatching { server?.closeService() }
+            runCatching { server?.goClose() }
+            if (commandServer === server) commandServer = null
             isRunning = false
+            isStarting = false
             activeProfileName = ""
-            closeCommandServer()
             tunnelDescriptor?.close()
             tunnelDescriptor = null
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -187,47 +181,70 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     private fun ensureLibboxSetup() {
-        val base = filesDir
+        if (setupCompleted) return
         val working = File(noBackupFilesDir, "singbox-work").apply { mkdirs() }
-        val temp = cacheDir
-        val options = Libbox.newSetupOptions()
-        options.basePath = base.absolutePath
-        options.workingPath = working.absolutePath
-        options.tempPath = temp.absolutePath
-        options.fixAndroidStack = true
-        options.commandServerListenPort = 0
-        options.commandServerSecret = ""
-        options.logMaxLines = 1000
-        options.debug = false
-        options.crashReportSource = "KJ6NEXUS"
-        options.appVersion = "0"
-        options.appMarketingVersion = "0.5.0"
-        options.oomKillerEnabled = false
-        options.oomKillerDisabled = true
-        options.oomMemoryLimit = 0L
-        options.powerReportEnabled = false
-        options.platformMetadata = JSONObject()
-            .put("os", "Android")
-            .put("sdk", Build.VERSION.SDK_INT)
-            .put("manufacturer", Build.MANUFACTURER)
-            .put("model", Build.MODEL)
-            .toString()
-        Libbox.setup(options)
+        setup(
+            SetupOptions(
+                basePath = filesDir.path,
+                workingPath = working.path,
+                tempPath = cacheDir.path,
+                fixAndroidStack = true,
+                commandServerListenPort = 0,
+                commandServerSecret = "",
+                logMaxLines = 1000,
+                debug = false,
+                crashReportSource = "KJ6NEXUS",
+                appVersion = "5",
+                appMarketingVersion = "0.5.0",
+                oomKillerEnabled = false,
+                oomKillerDisabled = true,
+                oomMemoryLimit = 0L,
+                powerReportEnabled = false,
+                platformMetadata = JSONObject()
+                    .put("os", "Android " + Build.VERSION.RELEASE)
+                    .put("sdk", Build.VERSION.SDK_INT)
+                    .put("manufacturer", Build.MANUFACTURER)
+                    .put("model", Build.MODEL)
+                    .toString()
+            )
+        )
+        setupCompleted = true
+    }
+
+    private fun overrideOptions(): OverrideOptions {
+        val prefs = getSharedPreferences("nexus_routing", Context.MODE_PRIVATE)
+        val mode = prefs.getString("mode", "ALL") ?: "ALL"
+        val selected = prefs.getStringSet("included_packages", emptySet()).orEmpty()
+        val includePackages: List<String>
+        val excludePackages: List<String>
+        when (mode) {
+            "INCLUDE" -> {
+                includePackages = (selected + packageName).toList()
+                excludePackages = emptyList()
+            }
+            "EXCLUDE" -> {
+                includePackages = emptyList()
+                excludePackages = (selected - packageName).toList()
+            }
+            else -> {
+                includePackages = emptyList()
+                excludePackages = emptyList()
+            }
+        }
+        return OverrideOptions(false, includePackages, excludePackages)
     }
 
     private fun makeConfig(profile: NexusProfile): String {
         val proxy = JSONObject(profile.outbound.toString()).put("tag", "proxy")
-        val inbounds = JSONArray().put(
-            JSONObject()
-                .put("type", "tun")
-                .put("tag", "tun-in")
-                .put("interface_name", "tun0")
-                .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
-                .put("mtu", 1400)
-                .put("auto_route", true)
-                .put("strict_route", true)
-                .put("stack", "mixed")
-        )
+        val inbound = JSONObject()
+            .put("type", "tun")
+            .put("tag", "tun-in")
+            .put("interface_name", "tun0")
+            .put("address", JSONArray().put("172.19.0.1/30").put("fdfe:dcba:9876::1/126"))
+            .put("mtu", 1400)
+            .put("auto_route", true)
+            .put("strict_route", true)
+            .put("stack", "mixed")
         val outbounds = JSONArray()
             .put(proxy)
             .put(JSONObject().put("type", "direct").put("tag", "direct"))
@@ -258,7 +275,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         return JSONObject()
             .put("log", JSONObject().put("level", "warn"))
             .put("dns", dns)
-            .put("inbounds", inbounds)
+            .put("inbounds", JSONArray().put(inbound))
             .put("outbounds", outbounds)
             .put("route", route)
             .toString()
@@ -293,40 +310,33 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
         isStarting = false
         isRunning = false
         activeProfileName = ""
-        closeCommandServer()
+        commandServer?.let { server ->
+            runCatching { server.closeService() }
+            runCatching { server.goClose() }
+        }
+        commandServer = null
         tunnelDescriptor?.close()
         tunnelDescriptor = null
+        closeDefaultInterfaceMonitor(interfaceListener)
         if (stopService) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
     }
 
-    private fun closeCommandServer() {
-        val server = commandServer
-        commandServer = null
-        if (server != null) {
-            runCatching { server.closeService() }
-            runCatching { server.close() }
-        }
-    }
-
     override fun serviceStop() {
-        executor.execute { stopRuntime(stopService = true) }
+        executor.execute { stopRuntime(true) }
     }
 
     override fun serviceReload() {
         val config = currentConfig ?: return
         val server = commandServer ?: return
-        server.startOrReloadService(config, newOverrideOptions())
+        runCatching { server.startOrReloadService(config, overrideOptions()) }
+            .onFailure { Log.e(TAG, "Reload sing-box failed", it) }
     }
 
-    override fun getSystemProxyStatus(): SystemProxyStatus {
-        val status = Libbox.newSystemProxyStatus()
-        status.available = proxyAvailable
-        status.enabled = proxyEnabled
-        return status
-    }
+    override fun getSystemProxyStatus(): SystemProxyStatus =
+        SystemProxyStatus(available = proxyAvailable, enabled = proxyEnabled)
 
     override fun setSystemProxyEnabled(enabled: Boolean) {
         proxyEnabled = enabled
@@ -334,7 +344,7 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     }
 
     override fun triggerNativeCrash() {
-        Log.w(TAG, "Native crash trigger requested; ignored in release build.")
+        Log.w(TAG, "Native crash trigger is disabled in release builds.")
     }
 
     override fun writeDebugMessage(message: String) {
@@ -356,47 +366,58 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             .setMtu(options.mtu)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
 
-        val inet4Address = options.inet4Address.toItems()
-        val inet6Address = options.inet6Address.toItems()
-        inet4Address.forEach { builder.addAddress(it.address(), it.prefix()) }
-        inet6Address.forEach { builder.addAddress(it.address(), it.prefix()) }
+        val inet4Address = options.inet4Address
+        val inet6Address = options.inet6Address
+        for (address in inet4Address) builder.addAddress(address.address, address.prefix)
+        for (address in inet6Address) builder.addAddress(address.address, address.prefix)
 
         if (options.autoRoute) {
-            if (options.dnsMode != Libbox.DNSModeDisabled) {
-                options.dnsServerAddress.toItems().forEach { builder.addDnsServer(it) }
+            if (options.dnsMode != DNSModeDisabled) {
+                for (dnsServer in options.dnsServerAddress) builder.addDnsServer(dnsServer)
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val route4 = options.inet4RouteAddress.toItems()
-                if (route4.isNotEmpty()) route4.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
-                else if (inet4Address.isNotEmpty()) builder.addRoute("0.0.0.0", 0)
-
-                val route6 = options.inet6RouteAddress.toItems()
-                if (route6.isNotEmpty()) route6.forEach { builder.addRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
-                else if (inet6Address.isNotEmpty()) builder.addRoute("::", 0)
-
-                options.inet4RouteExcludeAddress.toItems().forEach { builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
-                options.inet6RouteExcludeAddress.toItems().forEach { builder.excludeRoute(IpPrefix(InetAddress.getByName(it.address()), it.prefix())) }
+                val route4 = options.inet4RouteAddress
+                if (route4.isNotEmpty()) {
+                    for (address in route4) builder.addRoute(address.toIpPrefix())
+                } else if (inet4Address.isNotEmpty()) {
+                    builder.addRoute("0.0.0.0", 0)
+                }
+                val route6 = options.inet6RouteAddress
+                if (route6.isNotEmpty()) {
+                    for (address in route6) builder.addRoute(address.toIpPrefix())
+                } else if (inet6Address.isNotEmpty()) {
+                    builder.addRoute("::", 0)
+                }
+                for (address in options.inet4RouteExcludeAddress) builder.excludeRoute(address.toIpPrefix())
+                for (address in options.inet6RouteExcludeAddress) builder.excludeRoute(address.toIpPrefix())
             } else {
-                options.inet4RouteRange.toItems().forEach { builder.addRoute(it.address(), it.prefix()) }
-                options.inet6RouteRange.toItems().forEach { builder.addRoute(it.address(), it.prefix()) }
+                for (address in options.inet4RouteRange) builder.addRoute(address.address, address.prefix)
+                for (address in options.inet6RouteRange) builder.addRoute(address.address, address.prefix)
             }
-
-            options.includePackage.toItems().forEach { packageName ->
-                runCatching { builder.addAllowedApplication(packageName) }
+            for (app in options.includePackage) {
+                try {
+                    builder.addAllowedApplication(app)
+                } catch (error: NameNotFoundException) {
+                    Log.w(TAG, "Included app not installed: $app", error)
+                }
             }
-            options.excludePackage.toItems().forEach { packageName ->
-                runCatching { builder.addDisallowedApplication(packageName) }
+            for (app in options.excludePackage) {
+                try {
+                    builder.addDisallowedApplication(app)
+                } catch (error: NameNotFoundException) {
+                    Log.w(TAG, "Excluded app not installed: $app", error)
+                }
             }
         }
 
-        if (options.isHTTPProxyEnabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (options.httpProxyEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             proxyAvailable = true
             if (proxyEnabled) {
                 builder.setHttpProxy(
                     ProxyInfo.buildDirectProxy(
                         options.httpProxyServer,
                         options.httpProxyServerPort,
-                        options.httpProxyBypassDomain.toItems()
+                        options.httpProxyBypassDomain
                     )
                 )
             }
@@ -405,134 +426,110 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
             proxyEnabled = false
         }
 
-        val descriptor = builder.establish() ?: error("Android could not establish the VPN interface.")
+        val descriptor = builder.establish()
+            ?: error("Android could not establish the VPN interface.")
         tunnelDescriptor?.close()
         tunnelDescriptor = descriptor
         return descriptor.fd
     }
 
-    override fun findConnectionOwner(
-        ipProtocol: Int,
-        sourceAddress: String,
-        sourcePort: Int,
-        destinationAddress: String,
-        destinationPort: Int
-    ): ConnectionOwner {
-        val uid = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            connectivity.getConnectionOwnerUid(
-                ipProtocol,
-                InetSocketAddress(sourceAddress, sourcePort),
-                InetSocketAddress(destinationAddress, destinationPort)
-            )
-        } else {
-            Process.INVALID_UID
-        }
-        val owner = Libbox.newConnectionOwner()
-        owner.userId = if (uid == Process.INVALID_UID) 0 else uid
-        owner.userName = if (uid == Process.INVALID_UID) "" else packageManager.getNameForUid(uid).orEmpty()
-        owner.processPath = ""
-        return owner
-    }
+    private fun RoutePrefix.toIpPrefix(): IpPrefix =
+        IpPrefix(InetAddress.getByName(address), prefix)
 
-    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener?) {
+    override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {
         interfaceListener = listener
-        val active = connectivity.activeNetwork
-        if (active != null) updateDefaultInterface(listener, active)
+        updateDefaultInterface(listener, connectivity.activeNetwork)
         val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 updateDefaultInterface(listener, network)
             }
 
             override fun onLost(network: Network) {
-                val next = connectivity.activeNetwork
-                if (next != null) updateDefaultInterface(listener, next)
-                else listener?.updateDefaultInterface("", -1, false, false)
+                updateDefaultInterface(listener, connectivity.activeNetwork)
             }
         }
-        interfaceCallback = callback
+        networkCallback = callback
         runCatching { connectivity.registerDefaultNetworkCallback(callback) }
     }
 
-    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener?) {
-        interfaceCallback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
-        interfaceCallback = null
+    override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListenerRef?) {
+        networkCallback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
+        networkCallback = null
         if (interfaceListener === listener) interfaceListener = null
+        listener?.close()
     }
 
-    private fun updateDefaultInterface(listener: InterfaceUpdateListener?, network: Network) {
+    private fun updateDefaultInterface(
+        listener: InterfaceUpdateListenerRef?,
+        network: Network?
+    ) {
+        if (network == null) {
+            listener?.updateDefaultInterface("", -1, false, false)
+            return
+        }
         val capabilities = connectivity.getNetworkCapabilities(network) ?: return
         if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return
         val name = connectivity.getLinkProperties(network)?.interfaceName.orEmpty()
-        val index = runCatching { NetworkInterface.getByName(name)?.index ?: -1 }.getOrDefault(-1)
+        val index = runCatching { JavaNetworkInterface.getByName(name)?.index ?: -1 }.getOrDefault(-1)
         listener?.updateDefaultInterface(name, index, false, false)
     }
 
-    override fun getInterfaces(): NetworkInterfaceIterator {
-        val items = mutableListOf<LibboxNetworkInterface>()
-        val networkInterfaces = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
+    override fun getInterfaces(): List<LibboxNetworkInterface> {
+        val interfaces = mutableListOf<LibboxNetworkInterface>()
+        val physicalInterfaces = runCatching {
+            JavaNetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+        }.getOrDefault(emptyList())
         for (network in connectivity.allNetworks) {
             val caps = connectivity.getNetworkCapabilities(network) ?: continue
             if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue
             val properties = connectivity.getLinkProperties(network) ?: continue
             val name = properties.interfaceName ?: continue
-            val physical = networkInterfaces.firstOrNull { it.name == name } ?: continue
+            val physical = physicalInterfaces.firstOrNull { it.name == name } ?: continue
+            val dnsServers = properties.dnsServers.mapNotNull { it.hostAddress }
+            val dnsDomains = properties.domains
+                ?.split(Regex("""[,\s]+"""))
+                ?.filter { it.isNotEmpty() }
+                .orEmpty()
+            val gateways = properties.routes
+                .filter { it.destination.prefixLength == 0 }
+                .mapNotNull { it.gateway }
+                .filterNot { it.isAnyLocalAddress }
+                .mapNotNull { it.hostAddress }
             val type = when {
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> Libbox.InterfaceTypeWIFI
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> Libbox.InterfaceTypeCellular
-                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> Libbox.InterfaceTypeEthernet
-                else -> Libbox.InterfaceTypeOther
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> InterfaceTypeWIFI
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> InterfaceTypeCellular
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> InterfaceTypeEthernet
+                else -> InterfaceTypeOther
+            }
+            val flags = if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {
+                OsConstants.IFF_UP or OsConstants.IFF_RUNNING
+            } else {
+                0
             }
             val addresses = physical.interfaceAddresses.map { it.toPrefix() }
-            val dnsServers = properties.dnsServers.mapNotNull { it.hostAddress }
-            val gateways = properties.routes.filter { it.destination.prefixLength == 0 }
-                .mapNotNull { it.gateway?.hostAddress }.filter { it != "0.0.0.0" && it != "::" }
-            val item = Libbox.newNetworkInterface()
-            item.index = physical.index
-            item.mtu = runCatching { physical.mtu }.getOrDefault(0)
-            item.name = name
-            item.addresses = stringIterator(addresses)
-            item.flags = OsConstants.IFF_UP or OsConstants.IFF_RUNNING
-            item.type = type
-            item.dnsServer = stringIterator(dnsServers)
-            item.gateway = stringIterator(gateways)
-            item.metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-            items.add(item)
+            interfaces.add(
+                LibboxNetworkInterface(
+                    index = physical.index,
+                    mtu = runCatching { physical.mtu }.getOrDefault(0),
+                    name = name,
+                    addresses = addresses,
+                    flags = flags,
+                    type = type,
+                    dnsServer = dnsServers,
+                    dnsSearchDomain = dnsDomains,
+                    gateway = gateways,
+                    metered = !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                )
+            )
         }
-        return object : NetworkInterfaceIterator {
-            private var index = 0
-            override fun hasNext(): Boolean = index < items.size
-            override fun next(): LibboxNetworkInterface? = items.getOrNull(index++)
-        }
+        return interfaces
     }
 
     private fun InterfaceAddress.toPrefix(): String =
-        "${address.hostAddress}/$networkPrefixLength"
-
-    private fun RoutePrefixIterator.toItems(): List<RoutePrefix> = buildList {
-        while (hasNext()) {
-            val item = next()
-            if (item != null) add(item)
-        }
-    }
-
-    private fun StringIterator.toItems(): List<String> = buildList {
-        while (hasNext()) add(next())
-    }
-
-    private fun newOverrideOptions(): OverrideOptions {
-        val options = Libbox.newOverrideOptions()
-        options.autoRedirect = false
-        options.includePackage = stringIterator(includedPackages)
-        options.excludePackage = stringIterator(emptyList())
-        return options
-    }
-
-    private fun stringIterator(values: List<String>): StringIterator =
-        object : StringIterator {
-            private var index = 0
-            override fun len(): Int = values.size
-            override fun hasNext(): Boolean = index < values.size
-            override fun next(): String = values[index++]
+        if (address is Inet6Address) {
+            "${Inet6Address.getByAddress(address.address).hostAddress}/$networkPrefixLength"
+        } else {
+            "${address.hostAddress}/$networkPrefixLength"
         }
 
     override fun underNetworkExtension(): Boolean = false
@@ -543,23 +540,34 @@ class NexusVpnService : VpnService(), PlatformInterface, CommandServerHandler {
     override fun localDNSTransport(): LocalDNSTransport? = null
     override fun sendNotification(notification: LibboxNotification) = Unit
     override fun cancelNotification(identifier: String, typeID: Int) = Unit
-    override fun startNeighborMonitor(listener: NeighborUpdateListener?) = Unit
-    override fun closeNeighborMonitor(listener: NeighborUpdateListener?) = Unit
+    override fun startNeighborMonitor(listener: NeighborUpdateListenerRef?) = Unit
+    override fun closeNeighborMonitor(listener: NeighborUpdateListenerRef?) {
+        listener?.close()
+    }
     override fun registerMyInterface(name: String) = Unit
     override fun usePlatformShell(): Boolean = false
-    override fun checkPlatformShell() = Unit
+    override fun checkPlatformShell() {
+        error("Shell integration is not enabled in KJ6 NEXUS.")
+    }
     override fun openShellSession(
         user: PlatformUser,
         command: String,
-        environ: StringIterator,
+        environ: List<String>,
         term: String,
         rows: Int,
         cols: Int
-    ): ShellSession = error("Shell access is not available in KJ6 NEXUS.")
-    override fun lookupUser(username: String): PlatformUser = error("Platform users are not available.")
-    override fun lookupSFTPServer(): String = error("SFTP is not available.")
-    override fun readSystemSSHHostKey(): String = error("SSH host keys are not available.")
+    ): ShellSession = error("Shell integration is not enabled.")
+    override fun readSystemSSHHostKey(): String = error("SSH integration is not enabled.")
+    override fun lookupSFTPServer(): String = error("SFTP integration is not enabled.")
+    override fun lookupUser(username: String): PlatformUser =
+        PlatformUser(username, Process.myUid(), Process.myUid(), filesDir.path, "", emptyList())
     override fun tailscaleHostname(): String = "KJ6 NEXUS"
     override fun usePlatformBridge(): Boolean = false
-    override fun createBridge(options: BridgeOptions): BridgeSession = error("Platform bridge is not available.")
+    override fun createBridge(options: BridgeOptions): BridgeSession =
+        error("Bridge integration is not enabled.")
+    override fun usePlatformAutoRedirect(): Boolean = false
+    override fun createAutoRedirect(
+        options: ByteArray,
+        handler: AutoRedirectHandlerRef?
+    ): AutoRedirectSession = error("Root auto-redirect is not enabled.")
 }
