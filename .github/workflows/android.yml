@@ -174,7 +174,7 @@ jobs:
               echo "Missing expected APK: $src" >&2
               exit 1
             fi
-            cp "$src" "release-assets/GoodbyeDPI-${RELEASE_TAG}-${abi}.apk"
+            cp "$src" "release-assets/KJ6-NEXUS-${RELEASE_TAG}-${abi}.apk"
           done
           (cd release-assets && sha256sum *.apk > SHA256SUMS.txt)
           cat release-assets/SHA256SUMS.txt
