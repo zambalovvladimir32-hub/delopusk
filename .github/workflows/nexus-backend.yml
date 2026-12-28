@@ -35,5 +35,7 @@ jobs:
         run: python -m compileall -q nexus_api migrations tests
       - name: Run tests
         run: pytest -q
+      - name: Build backend Docker image
+        run: docker build --tag kj6-nexus-backend:ci .
       - name: Validate server installer syntax
         run: bash -n ../server/setup-nexus-vless-reality.sh
