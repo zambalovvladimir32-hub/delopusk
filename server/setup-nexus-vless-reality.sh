@@ -32,6 +32,10 @@ if [[ -f "$CONFIG" && "$FORCE" -ne 1 ]]; then
   exit 1
 fi
 
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y ca-certificates curl openssl iproute2
+
 if [[ -z "$SERVER_ADDRESS" ]]; then
   SERVER_ADDRESS="$(curl -4 -fsS --connect-timeout 5 https://api.ipify.org || true)"
 fi
@@ -48,10 +52,6 @@ if command -v ss >/dev/null 2>&1 && ss -lntH | awk '$4 ~ /:443$/ {found=1} END {
   echo "TCP/443 is already occupied." >&2
   exit 1
 fi
-
-export DEBIAN_FRONTEND=noninteractive
-apt-get update
-apt-get install -y ca-certificates curl openssl
 
 # Official signed SagerNet package repository.
 install -d -m 0755 /etc/apt/keyrings
