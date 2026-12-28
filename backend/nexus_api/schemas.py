@@ -29,7 +29,7 @@ class NodeCreate(BaseModel):
         scheme = {"ss": "shadowsocks", "hy2": "hysteria2"}.get(scheme, scheme)
         if scheme not in {"vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"}:
             raise ValueError("Unsupported share URI scheme")
-        if "\\n" in value or "\\r" in value:
+        if "\n" in value or "\r" in value:
             raise ValueError("One node URI per request; newlines are not allowed")
         return value
 
