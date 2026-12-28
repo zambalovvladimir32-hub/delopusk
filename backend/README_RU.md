@@ -11,17 +11,23 @@
 - отзыв подписки и автоматическая блокировка после срока действия;
 - шифрование URI узлов в базе данных через Fernet;
 - PostgreSQL для эксплуатации и SQLite для локальной разработки и тестов;
+- версионирование схемы БД через Alembic; API не выполняет DDL/create_all при старте;
 - health check и публичная выдача списка локаций без раскрытия ключей.
 
 Сейчас backend НЕ создаёт VPS, не устанавливает sing-box на узлах и не принимает платежи. Добавление узла выполняется администратором после того, как сервер реально создан и проверен. Автоматическое provisioning и платёжные webhooks — следующие этапы.
 
+## Миграции базы данных
+
+Схема хранится в `migrations/versions`. При запуске контейнера Docker Compose команда `alembic upgrade head` выполняется перед стартом API. Для ручного запуска из каталога `backend`: `alembic upgrade head`. Для другой БД задай `DATABASE_URL`; для отдельного migration job можно использовать `ALEMBIC_DATABASE_URL`. Не запускай миграции параллельно из нескольких API-реплик: при масштабировании вынеси их в отдельный одноразовый job.
+
 ## Локальный запуск
 
 1. Перейди в каталог backend и создай виртуальное окружение Python 3.12.
-2. Установи зависимости командой pip install -r requirements.txt.
-3. Задай три переменные окружения: NEXUS_ADMIN_TOKEN (случайное значение не менее 32 байт), NEXUS_DATA_KEY (ключ Fernet) и DATABASE_URL (локально можно sqlite:///./nexus.db).
-4. Запусти uvicorn nexus_api.main:app --host 127.0.0.1 --port 8080.
-5. Проверь GET /healthz. В режиме разработки документация доступна по /docs.
+2. Установи зависимости командой `pip install -r requirements.txt`.
+3. Задай `NEXUS_ADMIN_TOKEN` (случайное значение не менее 32 байт), `NEXUS_DATA_KEY` (ключ Fernet) и `DATABASE_URL` (локально можно `sqlite:///./nexus.db`).
+4. Примени схему: `alembic upgrade head`.
+5. Запусти `uvicorn nexus_api.main:app --host 127.0.0.1 --port 8080`.
+6. Проверь `GET /healthz`. В режиме разработки документация доступна по `/docs`.
 
 Ключ Fernet можно создать командой Python: from cryptography.fernet import Fernet; print(Fernet.generate_key().decode()).
 

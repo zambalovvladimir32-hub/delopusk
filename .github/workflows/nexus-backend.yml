@@ -32,7 +32,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Compile
-        run: python -m compileall -q nexus_api tests
+        run: python -m compileall -q nexus_api migrations tests
       - name: Run tests
         run: pytest -q
       - name: Validate server installer syntax

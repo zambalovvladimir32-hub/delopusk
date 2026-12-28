@@ -8,13 +8,12 @@ from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
-from .db import Base, engine, get_db
+from .db import get_db
 from .models import Node, Subscription
 from .schemas import NodeCreate, NodeOut, NodeStatusUpdate, SubscriptionCreate, SubscriptionCreated, SubscriptionOut
 from .security import decrypt_node_uri, encrypt_node_uri, hash_subscription_token, new_subscription_token, verify_admin_token
 
 APP_ENV = os.getenv("APP_ENV", "development").lower()
-Base.metadata.create_all(bind=engine)
 app = FastAPI(title="KJ6 NEXUS Control Plane", version="0.1.0",
               docs_url="/docs" if APP_ENV != "production" else None, redoc_url=None)
 
