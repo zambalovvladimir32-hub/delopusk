@@ -79,6 +79,10 @@ object NexusProfilesStore {
     }
 
     fun remove(context: Context, id: String) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString("selected_profile", null) == id) {
+            prefs.edit().remove("selected_profile").apply()
+        }
         save(context, list(context).filterNot { it.id == id })
     }
 
@@ -98,8 +102,14 @@ object NexusProfilesStore {
     }
 
     fun removeSubscription(context: Context, url: String) {
-        val remaining = list(context).filterNot { it.subscriptionUrl == url }
-        save(context, remaining)
+        val existing = list(context)
+        val selectedId = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("selected_profile", null)
+        if (existing.any { it.id == selectedId && it.subscriptionUrl == url }) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().remove("selected_profile").apply()
+        }
+        save(context, existing.filterNot { it.subscriptionUrl == url })
     }
 
     fun subscriptionUrls(context: Context): List<String> =
@@ -112,8 +122,20 @@ object NexusProfilesStore {
             .mapNotNull { line -> runCatching { parseShareLink(line, url) }.getOrNull() }
             .toList()
         if (parsed.isEmpty()) throw IllegalArgumentException("Подписка не содержит поддерживаемых узлов.")
-        val kept = list(context).filterNot { it.subscriptionUrl == url }
+        val existing = list(context)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val selectedId = prefs.getString("selected_profile", null)
+        val selectedProfile = existing.firstOrNull { it.id == selectedId && it.subscriptionUrl == url }
+        val replacement = selectedProfile?.let { old ->
+            parsed.firstOrNull { it.outbound.toString() == old.outbound.toString() }
+        }
+        val kept = existing.filterNot { it.subscriptionUrl == url }
         save(context, kept + parsed)
+        if (replacement != null) {
+            select(context, replacement.id)
+        } else if (selectedProfile != null) {
+            prefs.edit().remove("selected_profile").apply()
+        }
         return parsed.size
     }
 
@@ -134,13 +156,8 @@ object NexusProfilesStore {
             )
         }
         val encrypted = encrypt(json.toString())
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val editor = prefs.edit().putString(DATA, encrypted)
-        val selected = prefs.getString("selected_profile", null)
-        if (selected != null && profiles.none { it.id == selected }) {
-            editor.remove("selected_profile")
-        }
-        editor.apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(DATA, encrypted).apply()
     }
 
     private fun fromJson(array: JSONArray): List<NexusProfile> = buildList {
