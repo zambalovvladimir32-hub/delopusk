@@ -1,7 +1,7 @@
 from __future__ import annotations
 from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Protocol = Literal["vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"]
 
@@ -17,8 +17,8 @@ class NodeCreate(BaseModel):
     @classmethod
     def normalize_country_code(cls, value: str) -> str:
         value = value.strip().upper()
-        if not value.isalpha():
-            raise ValueError("country_code must contain two letters")
+        if len(value) != 2 or not all("A" <= char <= "Z" for char in value):
+            raise ValueError("country_code must be a two-letter ISO code")
         return value
 
     @field_validator("uri")
@@ -29,14 +29,23 @@ class NodeCreate(BaseModel):
         scheme = {"ss": "shadowsocks", "hy2": "hysteria2"}.get(scheme, scheme)
         if scheme not in {"vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic"}:
             raise ValueError("Unsupported share URI scheme")
-        if "\n" in value or "\r" in value:
+        if "\\n" in value or "\\r" in value:
             raise ValueError("One node URI per request; newlines are not allowed")
         return value
+
+    @model_validator(mode="after")
+    def protocol_must_match_uri(self):
+        scheme = self.uri.partition("://")[0].lower()
+        scheme = {"ss": "shadowsocks", "hy2": "hysteria2"}.get(scheme, scheme)
+        if scheme != self.protocol:
+            raise ValueError("protocol must match the share URI scheme")
+        return self
 
 class NodeStatusUpdate(BaseModel):
     enabled: bool
 
 class NodeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     name: str
     country_code: str
@@ -52,6 +61,7 @@ class SubscriptionCreate(BaseModel):
     expires_at: datetime | None = None
 
 class SubscriptionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
     id: str
     label: str
     plan: str
