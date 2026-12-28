@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "backend/**"
+      - "server/**"
       - ".github/workflows/nexus-backend.yml"
   pull_request:
     paths:
@@ -33,3 +34,5 @@ jobs:
         run: python -m compileall -q nexus_api tests
       - name: Run tests
         run: pytest -q
+      - name: Validate server installer syntax
+        run: bash -n ../server/setup-nexus-vless-reality.sh
