@@ -483,9 +483,10 @@ class NexusConnectionsActivity : AppCompatActivity() {
                         .setNegativeButton("Отмена", null)
                         .setPositiveButton("Удалить") { _, _ ->
                             NexusProfilesStore.removeSubscription(this@NexusConnectionsActivity, url)
+                            panel.removeView(row)
+                            currentTitle.text = "Подключённые подписки: ${NexusProfilesStore.subscriptionUrls(this@NexusConnectionsActivity).size}"
                             toast("Подписка удалена с устройства.")
                             renderProfiles()
-                            showSubscriptionManager()
                         }
                         .show()
                 }, LinearLayout.LayoutParams(dp(88), dp(38)))
