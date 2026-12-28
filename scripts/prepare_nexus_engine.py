@@ -462,26 +462,26 @@ def main() -> None:
     )
     replace_once(
         activity,
-        """            render()
-            updateSubtitle()
+        """            updateSubtitle()
             handler.postDelayed(this, 1000L)""",
-        """            render()
-            updateSubtitle()
+        """            updateSubtitle()
             updateNexusStats()
             handler.postDelayed(this, 1000L)""",
     )
 
-    replace_kotlin_function(
+    replace_once(
         activity,
-        "currentUiState",
-        """    private fun currentUiState(): VpnState = when {
-        NexusVpnService.isRunning -> VpnState.ON
-        NexusVpnService.isStarting -> VpnState.STARTING
-        WireGuardManager.state == WireGuardState.ON -> VpnState.ON
-        WireGuardManager.state == WireGuardState.CONNECTING ||
-            WireGuardManager.state == WireGuardState.DISCONNECTING -> VpnState.STARTING
-        else -> displayState(DpiVpnService.currentState, pendingStart)
-    }""",
+        """fun displayState(service: VpnState, pendingStart: Boolean): VpnState =
+    if (pendingStart && service == VpnState.OFF) VpnState.STARTING else service""",
+        """fun displayState(service: VpnState, pendingStart: Boolean): VpnState = when {
+    NexusVpnService.isRunning -> VpnState.ON
+    NexusVpnService.isStarting -> VpnState.STARTING
+    WireGuardManager.state == WireGuardState.ON -> VpnState.ON
+    WireGuardManager.state == WireGuardState.CONNECTING ||
+        WireGuardManager.state == WireGuardState.DISCONNECTING -> VpnState.STARTING
+    pendingStart && service == VpnState.OFF -> VpnState.STARTING
+    else -> service
+}""",
     )
     replace_kotlin_function(
         activity,
@@ -521,11 +521,7 @@ def main() -> None:
     )
     replace_once(
         activity,
-        """                statusText.text = if (WireGuardManager.state == WireGuardState.ON) {
-                    getString(R.string.wireguard_connected)
-                } else {
-                    getString(R.string.status_on)
-                }""",
+        """                statusText.text = getString(R.string.status_on)""",
         """                statusText.text = when {
                     NexusVpnService.isRunning -> getString(R.string.nexus_connected)
                     WireGuardManager.state == WireGuardState.ON -> getString(R.string.wireguard_connected)
@@ -536,7 +532,7 @@ def main() -> None:
         activity,
         "updateSubtitle",
         """    private fun updateSubtitle() {
-        val state = currentUiState()
+        val state = displayState(DpiVpnService.currentState, pendingStart)
         val offline = state == VpnState.ON &&
             DpiVpnService.isOffline &&
             !NexusVpnService.isRunning &&
