@@ -87,7 +87,19 @@ object NexusProfilesStore {
     }
 
     fun updateLatency(context: Context, id: String, latency: Int) {
-        save(context, list(context).map { if (it.id == id) it.copy(latencyMs = latency) else it })
+        updateLatencies(context, mapOf(id to latency))
+    }
+
+    fun updateLatencies(context: Context, latencies: Map<String, Int>) {
+        if (latencies.isEmpty()) return
+        save(context, list(context).map { profile ->
+            latencies[profile.id]?.let { profile.copy(latencyMs = it) } ?: profile
+        })
+    }
+
+    fun removeSubscription(context: Context, url: String) {
+        val remaining = list(context).filterNot { it.subscriptionUrl == url }
+        save(context, remaining)
     }
 
     fun subscriptionUrls(context: Context): List<String> =
@@ -122,7 +134,13 @@ object NexusProfilesStore {
             )
         }
         val encrypted = encrypt(json.toString())
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(DATA, encrypted).apply()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val editor = prefs.edit().putString(DATA, encrypted)
+        val selected = prefs.getString("selected_profile", null)
+        if (selected != null && profiles.none { it.id == selected }) {
+            editor.remove("selected_profile")
+        }
+        editor.apply()
     }
 
     private fun fromJson(array: JSONArray): List<NexusProfile> = buildList {
