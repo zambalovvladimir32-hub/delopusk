@@ -16,6 +16,7 @@ on:
     branches:
       - main
       - feature/singbox-subscriptions
+      - feature/nexus-commercial-backend
     paths:
       - "scripts/**"
       - "assets/**"
@@ -126,7 +127,7 @@ jobs:
         run: python3 scripts/prepare_vanta.py --source upstream
 
       - name: Apply sing-box 1.15.0-beta.6 and subscription UI
-        if: github.ref == 'refs/heads/feature/singbox-subscriptions'
+        if: github.ref == 'refs/heads/feature/singbox-subscriptions' || github.ref == 'refs/heads/feature/nexus-commercial-backend'
         run: python3 scripts/prepare_nexus_engine.py --source upstream
 
       - name: Validate integration scripts
@@ -134,6 +135,8 @@ jobs:
 
       - name: Validate WireGuard server installer
         run: bash -n server/setup-wireguard.sh
+      - name: Validate NEXUS VLESS Reality installer
+        run: bash -n server/setup-nexus-vless-reality.sh
 
       - name: Run tests and build release APK
         working-directory: upstream
