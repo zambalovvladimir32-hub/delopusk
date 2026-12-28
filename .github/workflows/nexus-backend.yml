@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "server/**"
       - ".github/workflows/nexus-backend.yml"
 permissions:
   contents: read
