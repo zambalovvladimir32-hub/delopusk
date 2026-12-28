@@ -25,12 +25,16 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class NexusConnectionsActivity : AppCompatActivity() {
     private val io = Executors.newSingleThreadExecutor { task -> Thread(task, "nexus-profiles") }
+    private val probePool = Executors.newFixedThreadPool(6) { task -> Thread(task, "nexus-node-probe") }
     private lateinit var listContainer: LinearLayout
     private lateinit var summary: TextView
+    private lateinit var subscriptionSummary: TextView
     private lateinit var searchInput: EditText
     private var favoritesOnly = false
     private var activeProtocolFilter = "ALL"
@@ -121,6 +125,36 @@ class NexusConnectionsActivity : AppCompatActivity() {
         }
         root.addView(summary)
 
+        val subscriptionCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(surface, dp(16))
+            setPadding(dp(14), dp(10), dp(10), dp(10))
+        }
+        val subscriptionText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val subscriptionTitle = TextView(this).apply {
+            text = "ПОДПИСКА KJ6 NEXUS"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accent)
+        }
+        subscriptionSummary = TextView(this).apply {
+            text = "Подписка ещё не добавлена"
+            textSize = 12f
+            setTextColor(secondary)
+            setPadding(0, dp(4), 0, 0)
+        }
+        subscriptionText.addView(subscriptionTitle)
+        subscriptionText.addView(subscriptionSummary)
+        subscriptionCard.addView(subscriptionText)
+        subscriptionCard.addView(actionButton("Управлять") { showSubscriptionManager() },
+            LinearLayout.LayoutParams(dp(112), dp(42)))
+        root.addView(subscriptionCard, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            .apply { bottomMargin = dp(12) })
+
         searchInput = EditText(this).apply {
             hint = "Поиск сервера или протокола"
             setTextColor(primary)
@@ -172,7 +206,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        shortcuts.addView(actionButton("Добавить ссылку") { showAddDialog() }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        shortcuts.addView(actionButton("Автовыбор") { autoSelectServer() }, LinearLayout.LayoutParams(0, dp(44), 1f))
         shortcuts.addView(actionButton("Из файла") {
             openTextFile.launch(arrayOf("text/*", "application/octet-stream"))
         }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(8) })
@@ -270,7 +304,15 @@ class NexusConnectionsActivity : AppCompatActivity() {
                     it.protocol.lowercase().contains(query) ||
                     it.server.lowercase().contains(query)
             }
-        val total = NexusProfilesStore.list(this).size
+        val allProfiles = NexusProfilesStore.list(this)
+        val total = allProfiles.size
+        val subscriptionUrls = NexusProfilesStore.subscriptionUrls(this)
+        val subscriptionProfiles = allProfiles.count { it.subscriptionUrl.isNotBlank() }
+        subscriptionSummary.text = if (subscriptionUrls.isEmpty()) {
+            "Подписка не подключена · добавь ссылку после оформления"
+        } else {
+            "${subscriptionUrls.size} подписок · $subscriptionProfiles серверов"
+        }
         summary.text = if (NexusVpnService.isRunning) {
             "Подключено · ${NexusVpnService.activeProfileName} · ${total} серверов"
         } else {
@@ -381,6 +423,115 @@ class NexusConnectionsActivity : AppCompatActivity() {
         }
     }
 
+
+    private fun showSubscriptionManager() {
+        val urls = NexusProfilesStore.subscriptionUrls(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+        }
+        val description = TextView(this).apply {
+            text = "Вставь HTTPS-адрес подписки KJ6 NEXUS, который будет выдан после оформления тарифа. Ссылка содержит секретный токен — не публикуй её."
+            textSize = 13f
+            setTextColor(secondary)
+        }
+        panel.addView(description)
+        val input = EditText(this).apply {
+            hint = "https://домен/v1/subscribe/токен"
+            setTextColor(primary)
+            setHintTextColor(secondary)
+            textSize = 13f
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            background = rounded(surface, dp(12))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        panel.addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply {
+            topMargin = dp(12)
+        })
+        val currentTitle = TextView(this).apply {
+            text = "Подключённые подписки: ${urls.size}"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(primary)
+            setPadding(0, dp(14), 0, dp(6))
+        }
+        panel.addView(currentTitle)
+        if (urls.isEmpty()) {
+            panel.addView(TextView(this).apply {
+                text = "Пока нет подписок. Отдельные серверы можно добавлять через кнопку «+»."
+                textSize = 12f
+                setTextColor(secondary)
+            })
+        } else {
+            urls.forEach { url ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, dp(4), 0, dp(4))
+                }
+                val host = android.net.Uri.parse(url).host ?: "Подписка KJ6 NEXUS"
+                val nodeCount = NexusProfilesStore.list(this).count { it.subscriptionUrl == url }
+                row.addView(TextView(this).apply {
+                    text = "$host · $nodeCount узлов"
+                    textSize = 12f
+                    setTextColor(secondary)
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(actionButton("Удалить") {
+                    AlertDialog.Builder(this@NexusConnectionsActivity)
+                        .setMessage("Удалить подписку $host и все её серверы с этого устройства?")
+                        .setNegativeButton("Отмена", null)
+                        .setPositiveButton("Удалить") { _, _ ->
+                            NexusProfilesStore.removeSubscription(this@NexusConnectionsActivity, url)
+                            toast("Подписка удалена с устройства.")
+                            renderProfiles()
+                            showSubscriptionManager()
+                        }
+                        .show()
+                }, LinearLayout.LayoutParams(dp(88), dp(38)))
+                panel.addView(row)
+            }
+        }
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Моя подписка KJ6 NEXUS")
+            .setView(panel)
+            .setNegativeButton("Закрыть", null)
+            .setNeutralButton("Обновить", null)
+            .setPositiveButton("Подключить", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val url = input.text.toString().trim()
+                if (!url.startsWith("https://", true) || android.net.Uri.parse(url).host.isNullOrBlank()) {
+                    toast("Нужна действующая HTTPS-ссылка подписки.")
+                    return@setOnClickListener
+                }
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
+                io.execute {
+                    val result = runCatching {
+                        if (urls.contains(url)) NexusProfilesStore.replaceSubscription(this, url)
+                        else NexusProfilesStore.addSource(this, url)
+                    }
+                    runOnUiThread {
+                        dialog.dismiss()
+                        result.onSuccess { count ->
+                            toast("Подписка подключена · узлов получено: $count")
+                            renderProfiles()
+                        }.onFailure { error ->
+                            toast(error.message ?: "Не удалось подключить подписку.")
+                        }
+                    }
+                }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                dialog.dismiss()
+                refreshSubscriptions()
+            }
+        }
+        dialog.show()
+    }
+
     private fun showAddDialog() {
         val input = EditText(this).apply {
             hint = "https://… или vless://…"
@@ -447,6 +598,47 @@ class NexusConnectionsActivity : AppCompatActivity() {
         }
     }
 
+
+    private fun autoSelectServer() {
+        val candidates = NexusProfilesStore.list(this)
+            .filter { it.protocol.lowercase() in setOf("vless", "vmess", "trojan", "shadowsocks") }
+            .take(24)
+        if (candidates.isEmpty()) {
+            toast("Для автоподбора пока нет TCP-серверов. Hysteria2 и TUIC требуют отдельной UDP-проверки.")
+            return
+        }
+        toast("Проверяю TCP-отклик серверов…")
+        io.execute {
+            val probes = candidates.map { profile ->
+                CompletableFuture.supplyAsync({
+                    val started = System.nanoTime()
+                    runCatching {
+                        Socket().use { socket ->
+                            socket.connect(InetSocketAddress(profile.server, profile.port), 2500)
+                        }
+                        profile to ((System.nanoTime() - started) / 1_000_000).toInt()
+                    }.getOrNull()
+                }, probePool)
+            }
+            val measured = probes.mapNotNull { future ->
+                runCatching { future.get(4, TimeUnit.SECONDS) }.getOrNull()
+            }
+            NexusProfilesStore.updateLatencies(this, measured.associate { it.first.id to it.second })
+            val best = measured.minByOrNull { it.second }
+            if (best != null) {
+                NexusProfilesStore.select(this, best.first.id)
+            }
+            runOnUiThread {
+                if (best == null) {
+                    toast("Не удалось проверить TCP-серверы. Проверь подключение к интернету.")
+                } else {
+                    toast("Выбран ${best.first.name} · TCP ${best.second} мс. Это предварительный отклик порта, не замер скорости VPN.")
+                }
+                renderProfiles()
+            }
+        }
+    }
+
     private fun checkPort(profile: NexusProfile) {
         if (profile.protocol.lowercase() in setOf("hysteria2", "tuic")) {
             toast("UDP-протокол: TCP-проверка порта неприменима.")
@@ -501,6 +693,7 @@ class NexusConnectionsActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         io.shutdown()
+        probePool.shutdownNow()
         super.onDestroy()
     }
 }
