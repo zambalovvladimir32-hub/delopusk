@@ -469,19 +469,17 @@ def main() -> None:
             handler.postDelayed(this, 1000L)""",
     )
 
-    replace_once(
+    replace_kotlin_function(
         activity,
-        """fun displayState(service: VpnState, pendingStart: Boolean): VpnState =
-    if (pendingStart && service == VpnState.OFF) VpnState.STARTING else service""",
-        """fun displayState(service: VpnState, pendingStart: Boolean): VpnState = when {
-    NexusVpnService.isRunning -> VpnState.ON
-    NexusVpnService.isStarting -> VpnState.STARTING
-    WireGuardManager.state == WireGuardState.ON -> VpnState.ON
-    WireGuardManager.state == WireGuardState.CONNECTING ||
-        WireGuardManager.state == WireGuardState.DISCONNECTING -> VpnState.STARTING
-    pendingStart && service == VpnState.OFF -> VpnState.STARTING
-    else -> service
-}""",
+        "currentUiState",
+        """    private fun currentUiState(): VpnState = when {
+        NexusVpnService.isRunning -> VpnState.ON
+        NexusVpnService.isStarting -> VpnState.STARTING
+        WireGuardManager.state == WireGuardState.ON -> VpnState.ON
+        WireGuardManager.state == WireGuardState.CONNECTING ||
+            WireGuardManager.state == WireGuardState.DISCONNECTING -> VpnState.STARTING
+        else -> displayState(DpiVpnService.currentState, pendingStart)
+    }""",
     )
     replace_kotlin_function(
         activity,
@@ -521,7 +519,11 @@ def main() -> None:
     )
     replace_once(
         activity,
-        """                statusText.text = getString(R.string.status_on)""",
+        """                statusText.text = if (WireGuardManager.state == WireGuardState.ON) {
+                    getString(R.string.wireguard_connected)
+                } else {
+                    getString(R.string.status_on)
+                }""",
         """                statusText.text = when {
                     NexusVpnService.isRunning -> getString(R.string.nexus_connected)
                     WireGuardManager.state == WireGuardState.ON -> getString(R.string.wireguard_connected)
